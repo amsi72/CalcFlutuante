@@ -2,10 +2,12 @@ package com.cl0udly.calcflutuante
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -19,16 +21,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
@@ -36,6 +40,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,11 +51,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -89,6 +97,13 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFFFB4AB)
 )
 
+private enum class ActiveView {
+    CALCULATOR,
+    HISTORY,
+    COLORS,
+    ABOUT
+}
+
 @Composable
 fun CalcFlutuanteTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -115,6 +130,8 @@ fun FloatingCalculatorContent(
     onPercent: () -> Unit,
     onToggleSign: () -> Unit,
     onClear: () -> Unit,
+    onClearHistory: () -> Unit,
+    onSelectHistoryItem: (HistoryItem) -> Unit,
     onBackspace: () -> Unit,
     onCopy: () -> Unit,
     onDrag: (Float, Float) -> Unit,
@@ -146,6 +163,8 @@ fun FloatingCalculatorContent(
                 onPercent = onPercent,
                 onToggleSign = onToggleSign,
                 onClear = onClear,
+                onClearHistory = onClearHistory,
+                onSelectHistoryItem = onSelectHistoryItem,
                 onBackspace = onBackspace,
                 onCopy = onCopy,
                 onDrag = onDrag,
@@ -172,6 +191,8 @@ private fun CalculatorPanel(
     onPercent: () -> Unit,
     onToggleSign: () -> Unit,
     onClear: () -> Unit,
+    onClearHistory: () -> Unit,
+    onSelectHistoryItem: (HistoryItem) -> Unit,
     onBackspace: () -> Unit,
     onCopy: () -> Unit,
     onDrag: (Float, Float) -> Unit,
@@ -181,8 +202,10 @@ private fun CalculatorPanel(
     onTransparencyChange: (Float) -> Unit,
     onThemeChange: (CalculatorThemeConfig) -> Unit
 ) {
-    var showColorEditor by remember { mutableStateOf(false) }
+    var activeView by remember { mutableStateOf(ActiveView.CALCULATOR) }
+    var menuExpanded by remember { mutableStateOf(false) }
     val headerText = CalculatorThemeRepository.contrastTextFor(themeConfig.header)
+    val bgText = CalculatorThemeRepository.contrastTextFor(themeConfig.background)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -196,52 +219,138 @@ private fun CalculatorPanel(
                     headerColor = themeConfig.header,
                     headerText = headerText,
                     accentColor = themeConfig.keyOperator,
-                    colorEditorOpen = showColorEditor,
-                    onToggleColorEditor = { showColorEditor = !showColorEditor },
+                    transparency = transparency,
+                    historyCount = state.history.size,
+                    activeView = activeView,
+                    onTransparencyChange = onTransparencyChange,
+                    onToggleHistory = {
+                        menuExpanded = false
+                        activeView = if (activeView == ActiveView.HISTORY) {
+                            ActiveView.CALCULATOR
+                        } else {
+                            ActiveView.HISTORY
+                        }
+                    },
+                    onToggleMenu = { menuExpanded = !menuExpanded },
                     onDrag = onDrag,
                     onMinimize = onMinimize,
                     onClose = onClose
                 )
 
-                OpacitySliderBar(
-                    transparency = transparency,
-                    headerColor = themeConfig.header,
-                    textColor = headerText,
-                    accentColor = themeConfig.keyOperator,
-                    onTransparencyChange = onTransparencyChange
-                )
+                when (activeView) {
+                    ActiveView.CALCULATOR -> {
+                        CalculatorDisplay(
+                            state = state,
+                            displayColor = themeConfig.display,
+                            displayText = themeConfig.displayText,
+                            copied = copied,
+                            onCopy = onCopy,
+                            modifier = Modifier.weight(0.32f)
+                        )
+                        CalculatorKeypad(
+                            themeConfig = themeConfig,
+                            onDigit = onDigit,
+                            onDecimal = onDecimal,
+                            onOperator = onOperator,
+                            onEquals = onEquals,
+                            onPercent = onPercent,
+                            onToggleSign = onToggleSign,
+                            onClear = onClear,
+                            onBackspace = onBackspace,
+                            modifier = Modifier.weight(0.68f)
+                        )
+                    }
 
-                if (showColorEditor) {
-                    ColorCustomizationPanel(
-                        themeConfig = themeConfig,
-                        textColor = CalculatorThemeRepository.contrastTextFor(themeConfig.background),
-                        onThemeChange = onThemeChange,
-                        onDone = { showColorEditor = false },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    )
-                } else {
-                    CalculatorDisplay(
-                        state = state,
-                        displayColor = themeConfig.display,
-                        displayText = themeConfig.displayText,
-                        copied = copied,
-                        onCopy = onCopy,
-                        modifier = Modifier.weight(0.32f)
-                    )
-                    CalculatorKeypad(
-                        themeConfig = themeConfig,
-                        onDigit = onDigit,
-                        onDecimal = onDecimal,
-                        onOperator = onOperator,
-                        onEquals = onEquals,
-                        onPercent = onPercent,
-                        onToggleSign = onToggleSign,
-                        onClear = onClear,
-                        onBackspace = onBackspace,
-                        modifier = Modifier.weight(0.68f)
-                    )
+                    ActiveView.HISTORY -> {
+                        HistoryPanel(
+                            history = state.history,
+                            displayColor = themeConfig.display,
+                            displayText = themeConfig.displayText,
+                            textColor = bgText,
+                            accentColor = themeConfig.keyOperator,
+                            accentText = themeConfig.keyOperatorText,
+                            onSelect = { item ->
+                                onSelectHistoryItem(item)
+                                activeView = ActiveView.CALCULATOR
+                            },
+                            onClearAll = onClearHistory,
+                            onBack = { activeView = ActiveView.CALCULATOR },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+                    }
+
+                    ActiveView.COLORS -> {
+                        ColorCustomizationPanel(
+                            themeConfig = themeConfig,
+                            textColor = bgText,
+                            onThemeChange = onThemeChange,
+                            onDone = { activeView = ActiveView.CALCULATOR },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+                    }
+
+                    ActiveView.ABOUT -> {
+                        AboutPanel(
+                            surfaceColor = themeConfig.display,
+                            textColor = bgText,
+                            accentColor = themeConfig.keyOperator,
+                            accentText = themeConfig.keyOperatorText,
+                            onBack = { activeView = ActiveView.CALCULATOR },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            // Menu suspenso de 3 pontos (próximo ao botão minimizar)
+            if (menuExpanded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { menuExpanded = false }
+                )
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 34.dp, end = 48.dp)
+                        .width(142.dp),
+                    color = themeConfig.header,
+                    shape = RoundedCornerShape(12.dp),
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(1.dp, headerText.copy(alpha = 0.25f))
+                ) {
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        DropdownMenuRow(
+                            label = "Cores",
+                            textColor = headerText,
+                            selected = activeView == ActiveView.COLORS,
+                            accentColor = themeConfig.keyOperator,
+                            onClick = {
+                                menuExpanded = false
+                                activeView = ActiveView.COLORS
+                            }
+                        )
+                        HorizontalDivider(
+                            color = headerText.copy(alpha = 0.14f),
+                            thickness = 0.8.dp
+                        )
+                        DropdownMenuRow(
+                            label = "Sobre",
+                            textColor = headerText,
+                            selected = activeView == ActiveView.ABOUT,
+                            accentColor = themeConfig.keyOperator,
+                            onClick = {
+                                menuExpanded = false
+                                activeView = ActiveView.ABOUT
+                            }
+                        )
+                    }
                 }
             }
 
@@ -257,12 +366,39 @@ private fun CalculatorPanel(
 }
 
 @Composable
+private fun DropdownMenuRow(
+    label: String,
+    textColor: Color,
+    selected: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (selected) accentColor else textColor,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        )
+    }
+}
+
+@Composable
 private fun CalculatorHeader(
     headerColor: Color,
     headerText: Color,
     accentColor: Color,
-    colorEditorOpen: Boolean,
-    onToggleColorEditor: () -> Unit,
+    transparency: Float,
+    historyCount: Int,
+    activeView: ActiveView,
+    onTransparencyChange: (Float) -> Unit,
+    onToggleHistory: () -> Unit,
+    onToggleMenu: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit
@@ -278,44 +414,60 @@ private fun CalculatorHeader(
                     onDrag(dragAmount.x, dragAmount.y)
                 }
             }
-            .padding(start = 10.dp, end = 4.dp),
+            .padding(start = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "CalcFlutuante",
-            color = headerText.copy(alpha = 0.85f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+        // Controle deslizante discreto (bolinha) com percentual visível apenas ao deslizar
+        DiscreteOpacityControl(
+            transparency = transparency,
+            textColor = headerText,
+            accentColor = accentColor,
+            onTransparencyChange = onTransparencyChange
         )
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Botão discreto do Histórico de Cálculos
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (colorEditorOpen) accentColor else headerText.copy(alpha = 0.12f))
-                .clickable(onClick = onToggleColorEditor)
-                .padding(horizontal = 7.dp, vertical = 3.dp)
-                .semantics { contentDescription = "Personalizar cores" }
+                .clip(RoundedCornerShape(7.dp))
+                .background(
+                    if (activeView == ActiveView.HISTORY) accentColor
+                    else headerText.copy(alpha = 0.10f)
+                )
+                .clickable(onClick = onToggleHistory)
+                .padding(horizontal = 6.dp, vertical = 3.dp)
+                .semantics { contentDescription = "Histórico de cálculos" }
         ) {
             Text(
-                text = if (colorEditorOpen) "Teclado" else "Cores",
-                color = if (colorEditorOpen) {
+                text = if (historyCount > 0) "Hist ($historyCount)" else "Hist",
+                color = if (activeView == ActiveView.HISTORY) {
                     CalculatorThemeRepository.contrastTextFor(accentColor)
                 } else {
-                    headerText
+                    headerText.copy(alpha = 0.9f)
                 },
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }
+
         Spacer(modifier = Modifier.width(2.dp))
+
+        // Menu de 3 pontos próximo ao botão minimizar
+        WindowControl(
+            label = "⋮",
+            tint = headerText,
+            description = "Mais opções",
+            onClick = onToggleMenu
+        )
+
         WindowControl(
             label = "–",
             tint = headerText,
             description = "Minimizar",
             onClick = onMinimize
         )
+
         WindowControl(
             label = "✕",
             tint = headerText,
@@ -326,50 +478,302 @@ private fun CalculatorHeader(
 }
 
 @Composable
-private fun OpacitySliderBar(
+private fun DiscreteOpacityControl(
     transparency: Float,
-    headerColor: Color,
     textColor: Color,
     accentColor: Color,
     onTransparencyChange: (Float) -> Unit
 ) {
-    val percent = (transparency * 100f).roundToInt().coerceIn(0, 90)
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember(transparency) {
+        mutableFloatStateOf((transparency / 0.90f).coerceIn(0f, 1f))
+    }
+    val percent = ((dragFraction * 90f).roundToInt()).coerceIn(0, 90)
+
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .background(headerColor.copy(alpha = 0.85f))
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics { contentDescription = "Opacidade da janela" }
     ) {
-        Text(
-            text = "Opac.",
-            color = textColor.copy(alpha = 0.72f),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Slider(
-            value = transparency,
-            onValueChange = { onTransparencyChange(it.coerceIn(0f, 0.90f)) },
-            valueRange = 0f..0.90f,
-            colors = SliderDefaults.colors(
-                thumbColor = accentColor,
-                activeTrackColor = accentColor,
-                inactiveTrackColor = textColor.copy(alpha = 0.25f)
-            ),
+        BoxWithConstraints(
             modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 6.dp)
-                .semantics { contentDescription = "Controle deslizante de opacidade" }
-        )
-        Text(
-            text = "$percent%",
-            color = textColor.copy(alpha = 0.85f),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(26.dp)
-        )
+                .width(54.dp)
+                .height(22.dp)
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        val widthPx = size.width.toFloat().coerceAtLeast(1f)
+                        val fraction = (offset.x / widthPx).coerceIn(0f, 1f)
+                        dragFraction = fraction
+                        onTransparencyChange(fraction * 0.90f)
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false }
+                    ) { change, dragAmount ->
+                        change.consume()
+                        val widthPx = size.width.toFloat().coerceAtLeast(1f)
+                        val next = (dragFraction + (dragAmount / widthPx)).coerceIn(0f, 1f)
+                        dragFraction = next
+                        onTransparencyChange(next * 0.90f)
+                    }
+                },
+            contentAlignment = Alignment.CenterStart
+        ) {
+            val thumbSize = 11.dp
+            val maxTravelPx = (constraints.maxWidth - thumbSize.toPx()).coerceAtLeast(0f)
+
+            // Trilha fina discreta
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .clip(CircleShape)
+                    .background(textColor.copy(alpha = 0.25f))
+            )
+            // Preenchimento ativo
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(dragFraction.coerceIn(0.02f, 1f))
+                    .height(2.5.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+            // Pequena bolinha deslizante
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset((dragFraction * maxTravelPx).roundToInt(), 0) }
+                    .size(thumbSize)
+                    .clip(CircleShape)
+                    .background(accentColor)
+                    .border(1.2.dp, textColor.copy(alpha = 0.85f), CircleShape)
+            )
+        }
+
+        // Percentual exibido exclusivamente enquanto o usuário desliza
+        if (dragging) {
+            Spacer(modifier = Modifier.width(5.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(accentColor)
+                    .padding(horizontal = 5.dp, vertical = 1.dp)
+            ) {
+                Text(
+                    text = "$percent%",
+                    color = CalculatorThemeRepository.contrastTextFor(accentColor),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryPanel(
+    history: List<HistoryItem>,
+    displayColor: Color,
+    displayText: Color,
+    textColor: Color,
+    accentColor: Color,
+    accentText: Color,
+    onSelect: (HistoryItem) -> Unit,
+    onClearAll: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Histórico de cálculos",
+                color = textColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            if (history.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0x33EF4444))
+                        .clickable(onClick = onClearAll)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Apagar tudo",
+                        color = Color(0xFFF87171),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        if (history.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(displayColor.copy(alpha = 0.65f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Nenhum cálculo realizado nesta sessão.
+O histórico é mantido até fechar ou apagar.",
+                    color = displayText.copy(alpha = 0.65f),
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(history) { item ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(displayColor)
+                            .clickable { onSelect(item) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(
+                            text = "${item.expression} =",
+                            color = displayText.copy(alpha = 0.65f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = item.result,
+                            color = displayText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(accentColor)
+                .clickable(onClick = onBack)
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Voltar ao teclado",
+                color = accentText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutPanel(
+    surfaceColor: Color,
+    textColor: Color,
+    accentColor: Color,
+    accentText: Color,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(surfaceColor.copy(alpha = 0.72f))
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.amsi72),
+                contentDescription = "Logo Amsi72",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(CircleShape)
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "CalcFlutuante",
+                color = textColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(3.dp))
+
+            Text(
+                text = "Desenvolvido por Amsi72",
+                color = accentColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "© 2026 Amsi72.
+Todos os direitos reservados.",
+                color = textColor.copy(alpha = 0.72f),
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(accentColor)
+                .clickable(onClick = onBack)
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Voltar ao teclado",
+                color = accentText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
@@ -592,7 +996,7 @@ private fun WindowControl(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Text(text = label, color = tint.copy(alpha = 0.85f), fontSize = 13.sp)
+        Text(text = label, color = tint.copy(alpha = 0.9f), fontSize = 14.sp)
     }
 }
 

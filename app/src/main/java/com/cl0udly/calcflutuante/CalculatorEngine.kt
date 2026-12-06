@@ -13,6 +13,12 @@ enum class Operator(val symbol: String) {
 }
 
 @Immutable
+data class HistoryItem(
+    val expression: String,
+    val result: String
+)
+
+@Immutable
 data class CalcState(
     val display: String = "0",
     val expression: String = "",
@@ -20,18 +26,24 @@ data class CalcState(
     val pending: Operator? = null,
     val replaceDisplay: Boolean = true,
     val justEvaluated: Boolean = false,
-    val error: Boolean = false
+    val error: Boolean = false,
+    val history: List<HistoryItem> = emptyList()
 )
 
 object CalculatorEngine {
 
     private val mathContext = MathContext(24, RoundingMode.HALF_UP)
     private const val MAX_INPUT_DIGITS = 15
+    private const val MAX_HISTORY_ITEMS = 50
 
     fun digit(state: CalcState, digit: Char): CalcState {
         if (!digit.isDigit()) return state
         if (state.error) {
-            return CalcState(display = digit.toString(), replaceDisplay = false)
+            return CalcState(
+                display = digit.toString(),
+                replaceDisplay = false,
+                history = state.history
+            )
         }
         val base = if (state.replaceDisplay) "0" else state.display
         if (base.count { it.isDigit() } >= MAX_INPUT_DIGITS) return state
@@ -49,7 +61,11 @@ object CalculatorEngine {
 
     fun decimal(state: CalcState): CalcState {
         if (state.error) {
-            return CalcState(display = "0.", replaceDisplay = false)
+            return CalcState(
+                display = "0.",
+                replaceDisplay = false,
+                history = state.history
+            )
         }
         if (state.replaceDisplay) {
             return state.copy(display = "0.", replaceDisplay = false, justEvaluated = false)
@@ -67,12 +83,20 @@ object CalculatorEngine {
         val current = parse(state.display)
         var accumulator = state.accumulator
         var display = state.display
+        var updatedHistory = state.history
 
         if (state.pending != null && !state.replaceDisplay) {
-            val result = calculate(accumulator ?: BigDecimal.ZERO, current, state.pending)
-                ?: return errorState("Divisão por zero")
+            val left = accumulator ?: BigDecimal.ZERO
+            val result = calculate(left, current, state.pending)
+                ?: return errorState("Divisão por zero", state.history)
+            val formattedResult = format(result)
+            updatedHistory = appendHistory(
+                updatedHistory,
+                "${format(left)} ${state.pending.symbol} ${format(current)}",
+                formattedResult
+            )
             accumulator = result
-            display = format(result)
+            display = formattedResult
         } else if (state.pending == null || accumulator == null) {
             accumulator = current
             display = format(current)
@@ -85,7 +109,8 @@ object CalculatorEngine {
             accumulator = safeAccumulator,
             pending = operator,
             replaceDisplay = true,
-            justEvaluated = false
+            justEvaluated = false,
+            history = updatedHistory
         )
     }
 
@@ -105,14 +130,17 @@ object CalculatorEngine {
 
         val accumulator = state.accumulator ?: BigDecimal.ZERO
         val result = calculate(accumulator, current, operator)
-            ?: return errorState("Divisão por zero")
+            ?: return errorState("Divisão por zero", state.history)
+        val formattedResult = format(result)
+        val exprText = "${format(accumulator)} ${operator.symbol} ${format(current)}"
         return state.copy(
-            display = format(result),
-            expression = "${format(accumulator)} ${operator.symbol} ${format(current)} =",
+            display = formattedResult,
+            expression = "$exprText =",
             accumulator = result,
             pending = null,
             replaceDisplay = true,
-            justEvaluated = true
+            justEvaluated = true,
+            history = appendHistory(state.history, exprText, formattedResult)
         )
     }
 
@@ -141,7 +169,7 @@ object CalculatorEngine {
     }
 
     fun toggleSign(state: CalcState): CalcState {
-        if (state.error) return CalcState()
+        if (state.error) return CalcState(history = state.history)
         val display = state.display
         val toggled = when {
             display.startsWith("-") -> display.removePrefix("-")
@@ -152,7 +180,7 @@ object CalculatorEngine {
     }
 
     fun backspace(state: CalcState): CalcState {
-        if (state.error) return CalcState()
+        if (state.error) return CalcState(history = state.history)
         if (state.replaceDisplay) {
             return state.copy(
                 display = "0",
@@ -169,7 +197,46 @@ object CalculatorEngine {
         return state.copy(display = next, justEvaluated = false)
     }
 
-    fun clear(): CalcState = CalcState()
+    /** Limpa apenas o cálculo atual (C), mantendo o histórico até o fechamento ou apagamento geral. */
+    fun clear(state: CalcState): CalcState = CalcState(history = state.history)
+
+    /** Apaga completamente o histórico de cálculos (apagamento geral). */
+    fun clearHistory(state: CalcState): CalcState = state.copy(history = emptyList())
+
+    /** Reutiliza um resultado selecionado no histórico no visor atual. */
+    fun applyHistoryResult(state: CalcState, resultValue: String): CalcState {
+        val parsed = parse(resultValue)
+        val formatted = format(parsed)
+        return if (state.pending != null && !state.error) {
+            state.copy(
+                display = formatted,
+                replaceDisplay = false,
+                justEvaluated = false
+            )
+        } else {
+            CalcState(
+                display = formatted,
+                accumulator = parsed,
+                replaceDisplay = true,
+                justEvaluated = true,
+                history = state.history
+            )
+        }
+    }
+
+    private fun appendHistory(
+        current: List<HistoryItem>,
+        expression: String,
+        result: String
+    ): List<HistoryItem> {
+        val next = ArrayList<HistoryItem>(minOf(current.size + 1, MAX_HISTORY_ITEMS))
+        next.add(HistoryItem(expression = expression, result = result))
+        val limit = MAX_HISTORY_ITEMS - 1
+        for (i in 0 until minOf(current.size, limit)) {
+            next.add(current[i])
+        }
+        return next
+    }
 
     private fun calculate(
         left: BigDecimal,
@@ -216,10 +283,11 @@ object CalculatorEngine {
         }
     }
 
-    private fun errorState(message: String): CalcState = CalcState(
+    private fun errorState(message: String, history: List<HistoryItem>): CalcState = CalcState(
         display = "Erro",
         expression = message,
         replaceDisplay = true,
-        error = true
+        error = true,
+        history = history
     )
 }

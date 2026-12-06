@@ -153,9 +153,9 @@ class FloatingCalculatorService : Service(),
         val screenWidth = screenWidth()
         val screenHeight = screenHeight()
         val minWidth = dp(250)
-        val minHeight = dp(380)
+        val minHeight = dp(360)
         val width = min(dp(330), max(minWidth, screenWidth - dp(24)))
-        val height = min(dp(495), max(minHeight, screenHeight - dp(72)))
+        val height = min(dp(480), max(minHeight, screenHeight - dp(72)))
 
         windowParams = WindowManager.LayoutParams(
             width,
@@ -205,7 +205,11 @@ class FloatingCalculatorService : Service(),
                     onEquals = { calcState = CalculatorEngine.equals(calcState) },
                     onPercent = { calcState = CalculatorEngine.percent(calcState) },
                     onToggleSign = { calcState = CalculatorEngine.toggleSign(calcState) },
-                    onClear = { calcState = CalculatorEngine.clear() },
+                    onClear = { calcState = CalculatorEngine.clear(calcState) },
+                    onClearHistory = { calcState = CalculatorEngine.clearHistory(calcState) },
+                    onSelectHistoryItem = { item ->
+                        calcState = CalculatorEngine.applyHistoryResult(calcState, item.result)
+                    },
                     onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
                     onCopy = {
                         if (!calcState.error) {
@@ -257,7 +261,7 @@ class FloatingCalculatorService : Service(),
     private fun resizeBy(dx: Float, dy: Float) {
         val view = overlayView ?: return
         val minWidth = dp(250)
-        val minHeight = dp(380)
+        val minHeight = dp(360)
         val newWidth = (windowParams.width + dx.roundToInt())
             .coerceIn(minWidth, max(minWidth, screenWidth()))
         val newHeight = (windowParams.height + dy.roundToInt())
@@ -287,7 +291,7 @@ class FloatingCalculatorService : Service(),
         val view = overlayView ?: return
         minimizedState.value = false
         windowParams.width = max(savedWidth, dp(250))
-        windowParams.height = max(savedHeight, dp(380))
+        windowParams.height = max(savedHeight, dp(360))
         clampWindow()
         windowManager.updateViewLayout(view, windowParams)
     }
