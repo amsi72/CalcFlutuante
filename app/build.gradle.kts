@@ -12,12 +12,22 @@ android {
         applicationId = "com.cl0udly.calcflutuante"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
+    }
+
+    signingConfigs {
+        create("persistent") {
+            storeFile = file("calcflutuante-release.jks")
+            storePassword = "calcflutuante2026"
+            keyAlias = "calcflutuante"
+            keyPassword = "calcflutuante2026"
+        }
     }
 
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("persistent")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -26,6 +36,7 @@ android {
             )
         }
         release {
+            signingConfig = signingConfigs.getByName("persistent")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
