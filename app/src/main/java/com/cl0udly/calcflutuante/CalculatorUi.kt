@@ -965,7 +965,7 @@ private fun CalculatorDisplay(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // Número principal / total (mantém sempre espaço prioritário no display)
+            // Número principal / total: escala proporcionalmente tanto à largura quanto à altura ao redimensionar
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -973,14 +973,17 @@ private fun CalculatorDisplay(
                 contentAlignment = Alignment.CenterEnd
             ) {
                 val length = state.display.length.coerceAtLeast(1)
+                val byWidth = maxWidth.value / (length * 0.64f)
+                val byHeight = maxHeight.value * 0.72f
                 val maxFont = if (sequenceItems.isNotEmpty()) 36f else 44f
-                val fontSize = (maxWidth.value / (length * 0.62f))
-                    .coerceIn(18f, maxFont)
+                val fontSize = minOf(byWidth, byHeight)
+                    .coerceIn(13f, maxFont)
                     .sp
                 Text(
                     text = state.display,
                     color = if (state.error) Color(0xFFEF4444) else displayText,
                     fontSize = fontSize,
+                    lineHeight = fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
