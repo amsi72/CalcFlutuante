@@ -169,7 +169,9 @@ class FloatingCalculatorService : Service(),
             gravity = Gravity.TOP or Gravity.START
             x = max(0, screenWidth - width - dp(12))
             y = max(dp(40), (screenHeight - height) / 3)
-            alpha = (1f - transparencyState.floatValue).coerceIn(0.10f, 1f)
+            // Mantém alpha = 1f no WindowManager para que o Android 12+ nunca bloqueie toques na janela flutuante;
+            // a transparência visual é aplicada internamente no Compose.
+            alpha = 1f
             title = "CalcFlutuante"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode =
@@ -298,12 +300,11 @@ class FloatingCalculatorService : Service(),
     }
 
     private fun updateTransparency(value: Float) {
-        val clamped = value.coerceIn(0f, 0.90f)
+        val clamped = value.coerceIn(0f, 0.85f)
         if (abs(clamped - transparencyState.floatValue) < 0.005f) return
         transparencyState.floatValue = clamped
-        val newAlpha = (1f - clamped).coerceIn(0.10f, 1f)
-        if (abs(newAlpha - windowParams.alpha) >= 0.005f) {
-            windowParams.alpha = newAlpha
+        if (windowParams.alpha != 1f) {
+            windowParams.alpha = 1f
             overlayView?.let { windowManager.updateViewLayout(it, windowParams) }
         }
         CalculatorThemeRepository.saveTransparency(this, clamped)

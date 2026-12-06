@@ -208,17 +208,31 @@ private fun CalculatorPanel(
     var menuExpanded by remember { mutableStateOf(false) }
     val headerText = CalculatorThemeRepository.contrastTextFor(themeConfig.header)
     val bgText = CalculatorThemeRepository.contrastTextFor(themeConfig.background)
+    val surfaceAlpha = (1f - transparency).coerceIn(0.15f, 1f)
+    // Mantém a barra superior e os textos ligeiramente mais nítidos mesmo em transparência alta
+    val headerAlpha = (surfaceAlpha + 0.14f).coerceIn(0.28f, 1f)
+    val effectiveTheme = remember(themeConfig, surfaceAlpha, headerAlpha) {
+        themeConfig.copy(
+            background = themeConfig.background.copy(alpha = surfaceAlpha),
+            header = themeConfig.header.copy(alpha = headerAlpha),
+            display = themeConfig.display.copy(alpha = surfaceAlpha),
+            keyNumber = themeConfig.keyNumber.copy(alpha = surfaceAlpha),
+            keyFunction = themeConfig.keyFunction.copy(alpha = surfaceAlpha),
+            keyOperator = themeConfig.keyOperator.copy(alpha = (surfaceAlpha + 0.08f).coerceIn(0.22f, 1f)),
+            keyAccent = themeConfig.keyAccent.copy(alpha = (surfaceAlpha + 0.08f).coerceIn(0.22f, 1f))
+        )
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = themeConfig.background,
+        color = effectiveTheme.background,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, headerText.copy(alpha = 0.22f))
+        border = BorderStroke(1.dp, headerText.copy(alpha = 0.30f))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CalculatorHeader(
-                    headerColor = themeConfig.header,
+                    headerColor = effectiveTheme.header,
                     headerText = headerText,
                     accentColor = themeConfig.keyOperator,
                     transparency = transparency,
@@ -233,8 +247,8 @@ private fun CalculatorPanel(
                     ActiveView.CALCULATOR -> {
                         CalculatorDisplay(
                             state = state,
-                            displayColor = themeConfig.display,
-                            displayText = themeConfig.displayText,
+                            displayColor = effectiveTheme.display,
+                            displayText = effectiveTheme.displayText,
                             accentColor = themeConfig.keyOperator,
                             copied = copied,
                             onCopy = onCopy,
@@ -243,7 +257,7 @@ private fun CalculatorPanel(
                             modifier = Modifier.weight(0.38f)
                         )
                         CalculatorKeypad(
-                            themeConfig = themeConfig,
+                            themeConfig = effectiveTheme,
                             onDigit = onDigit,
                             onDecimal = onDecimal,
                             onOperator = onOperator,
@@ -462,9 +476,9 @@ private fun DiscreteOpacityControl(
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember(transparency) {
-        mutableFloatStateOf((transparency / 0.90f).coerceIn(0f, 1f))
+        mutableFloatStateOf((transparency / 0.85f).coerceIn(0f, 1f))
     }
-    val percent = ((dragFraction * 90f).roundToInt()).coerceIn(0, 90)
+    val percent = ((dragFraction * 85f).roundToInt()).coerceIn(0, 85)
     val density = LocalDensity.current
     val thumbSize = 11.dp
     val thumbSizePx = with(density) { thumbSize.toPx() }
@@ -482,7 +496,7 @@ private fun DiscreteOpacityControl(
                         val widthPx = size.width.toFloat().coerceAtLeast(1f)
                         val fraction = (offset.x / widthPx).coerceIn(0f, 1f)
                         dragFraction = fraction
-                        onTransparencyChange(fraction * 0.90f)
+                        onTransparencyChange(fraction * 0.85f)
                     }
                 }
                 .pointerInput(Unit) {
@@ -495,7 +509,7 @@ private fun DiscreteOpacityControl(
                         val widthPx = size.width.toFloat().coerceAtLeast(1f)
                         val next = (dragFraction + (dragAmount / widthPx)).coerceIn(0f, 1f)
                         dragFraction = next
-                        onTransparencyChange(next * 0.90f)
+                        onTransparencyChange(next * 0.85f)
                     }
                 },
             contentAlignment = Alignment.CenterStart
