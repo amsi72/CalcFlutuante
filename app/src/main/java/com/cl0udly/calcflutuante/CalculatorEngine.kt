@@ -209,6 +209,24 @@ object CalculatorEngine {
         return state.copy(display = next, justEvaluated = false)
     }
 
+    /** Formata a sequência completa de números digitados com o total ao final para copiar. */
+    fun formatCopyText(state: CalcState): String {
+        if (state.history.isEmpty()) return state.display
+        val sequence = buildString {
+            state.history.forEachIndexed { index, item ->
+                if (index > 0) append(' ')
+                append(item.expression)
+            }
+            if (state.pending != null && !state.replaceDisplay) {
+                append(' ')
+                append(state.pending.symbol)
+                append(' ')
+                append(format(parse(state.display)))
+            }
+        }
+        return "$sequence = ${state.display}"
+    }
+
     /** Limpa apenas o cálculo atual (C), mantendo o histórico até o fechamento ou apagamento geral. */
     fun clear(state: CalcState): CalcState = CalcState(history = state.history)
 

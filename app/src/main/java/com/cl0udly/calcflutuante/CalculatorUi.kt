@@ -25,9 +25,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -240,7 +240,7 @@ private fun CalculatorPanel(
                             onCopy = onCopy,
                             onSelectHistoryItem = onSelectHistoryItem,
                             onClearHistory = onClearHistory,
-                            modifier = Modifier.weight(0.33f)
+                            modifier = Modifier.weight(0.36f)
                         )
                         CalculatorKeypad(
                             themeConfig = themeConfig,
@@ -252,7 +252,7 @@ private fun CalculatorPanel(
                             onToggleSign = onToggleSign,
                             onClear = onClear,
                             onBackspace = onBackspace,
-                            modifier = Modifier.weight(0.67f)
+                            modifier = Modifier.weight(0.64f)
                         )
                     }
 
@@ -834,6 +834,7 @@ private fun WindowControl(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CalculatorDisplay(
     state: CalcState,
@@ -847,132 +848,145 @@ private fun CalculatorDisplay(
     modifier: Modifier = Modifier
 ) {
     val sequenceItems = state.history
-    val listState = rememberLazyListState()
+    val historyScrollState = rememberScrollState()
 
     LaunchedEffect(sequenceItems.size) {
         if (sequenceItems.isNotEmpty()) {
-            listState.scrollToItem(sequenceItems.lastIndex)
+            historyScrollState.scrollTo(historyScrollState.maxValue)
         }
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .background(displayColor)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        // Histórico horizontal na parte superior do display apenas com os números/operadores digitados
-        if (sequenceItems.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(22.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
+        // Reserva no máximo ~40% da altura do display para a sequência (até ~2-3 linhas),
+        // garantindo que o número principal no visor nunca seja comprimido
+        val maxHistoryHeight = (maxHeight * 0.42f).coerceAtLeast(22.dp)
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (sequenceItems.isNotEmpty()) {
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(displayText.copy(alpha = 0.10f))
-                        .clickable(onClick = onClearHistory)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .semantics { contentDescription = "Apagar histórico" }
+                        .fillMaxWidth()
+                        .heightIn(max = maxHistoryHeight),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Text(
-                        text = "limpar",
-                        color = displayText.copy(alpha = 0.65f),
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(displayText.copy(alpha = 0.10f))
+                            .clickable(onClick = onClearHistory)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .semantics { contentDescription = "Apagar histórico" }
+                    ) {
+                        Text(
+                            text = "limpar",
+                            color = displayText.copy(alpha = 0.65f),
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    // Quebra de linha automática ao preencher a largura do display;
+                    // rola verticalmente apenas quando ultrapassar o limite máximo de linhas
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(historyScrollState)
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            sequenceItems.forEach { item ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .clickable { onSelectHistoryItem(item) }
+                                        .padding(horizontal = 3.dp, vertical = 1.dp)
+                                ) {
+                                    Text(
+                                        text = item.expression,
+                                        color = displayText.copy(alpha = 0.80f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                HorizontalDivider(
+                    color = displayText.copy(alpha = 0.12f),
+                    thickness = 0.6.dp,
+                    modifier = Modifier.padding(vertical = 3.dp)
+                )
+            }
 
-                LazyRow(
-                    state = listState,
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items(sequenceItems) { item ->
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .clickable { onSelectHistoryItem(item) }
-                                .padding(horizontal = 3.dp, vertical = 1.dp)
-                        ) {
-                            Text(
-                                text = item.expression,
-                                color = displayText.copy(alpha = 0.78f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+            // Expressão ativa + botão copiar
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = state.expression.ifBlank { " " },
+                    color = displayText.copy(alpha = 0.65f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!state.error) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(displayText.copy(alpha = 0.12f))
+                            .clickable(onClick = onCopy)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (copied) "copiado" else "copiar",
+                            color = if (copied) Color(0xFF22C55E) else displayText.copy(alpha = 0.8f),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
             }
 
-            HorizontalDivider(
-                color = displayText.copy(alpha = 0.12f),
-                thickness = 0.6.dp,
-                modifier = Modifier.padding(vertical = 3.dp)
-            )
-        }
+            Spacer(modifier = Modifier.height(2.dp))
 
-        // Expressão ativa + botão copiar
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = state.expression.ifBlank { " " },
-                color = displayText.copy(alpha = 0.65f),
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f)
-            )
-            if (!state.error) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(displayText.copy(alpha = 0.12f))
-                        .clickable(onClick = onCopy)
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (copied) "copiado" else "copiar",
-                        color = if (copied) Color(0xFF22C55E) else displayText.copy(alpha = 0.8f),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+            // Número principal / total (mantém sempre espaço prioritário no display)
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                val length = state.display.length.coerceAtLeast(1)
+                val maxFont = if (sequenceItems.isNotEmpty()) 36f else 44f
+                val fontSize = (maxWidth.value / (length * 0.62f))
+                    .coerceIn(18f, maxFont)
+                    .sp
+                Text(
+                    text = state.display,
+                    color = if (state.error) Color(0xFFEF4444) else displayText,
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-        }
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        // Resultado/entrada atual
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(if (sequenceItems.isNotEmpty()) 0.72f else 1f),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            val length = state.display.length.coerceAtLeast(1)
-            val maxFont = if (sequenceItems.isNotEmpty()) 36f else 44f
-            val fontSize = (maxWidth.value / (length * 0.62f))
-                .coerceIn(16f, maxFont)
-                .sp
-            Text(
-                text = state.display,
-                color = if (state.error) Color(0xFFEF4444) else displayText,
-                fontSize = fontSize,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

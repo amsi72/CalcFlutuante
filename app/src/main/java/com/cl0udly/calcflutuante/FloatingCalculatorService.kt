@@ -213,8 +213,9 @@ class FloatingCalculatorService : Service(),
                     onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
                     onCopy = {
                         if (!calcState.error) {
+                            val textToCopy = CalculatorEngine.formatCopyText(calcState)
                             clipboard?.setPrimaryClip(
-                                ClipData.newPlainText("CalcFlutuante", calcState.display)
+                                ClipData.newPlainText("CalcFlutuante", textToCopy)
                             )
                             copied = true
                             scope.launch {
