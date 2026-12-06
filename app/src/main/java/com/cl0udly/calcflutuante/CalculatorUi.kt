@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,7 +102,6 @@ private val DarkColors = darkColorScheme(
 
 private enum class ActiveView {
     CALCULATOR,
-    HISTORY,
     COLORS,
     ABOUT
 }
@@ -221,17 +222,7 @@ private fun CalculatorPanel(
                     headerText = headerText,
                     accentColor = themeConfig.keyOperator,
                     transparency = transparency,
-                    historyCount = state.history.size,
-                    activeView = activeView,
                     onTransparencyChange = onTransparencyChange,
-                    onToggleHistory = {
-                        menuExpanded = false
-                        activeView = if (activeView == ActiveView.HISTORY) {
-                            ActiveView.CALCULATOR
-                        } else {
-                            ActiveView.HISTORY
-                        }
-                    },
                     onToggleMenu = { menuExpanded = !menuExpanded },
                     onDrag = onDrag,
                     onMinimize = onMinimize,
@@ -244,9 +235,12 @@ private fun CalculatorPanel(
                             state = state,
                             displayColor = themeConfig.display,
                             displayText = themeConfig.displayText,
+                            accentColor = themeConfig.keyOperator,
                             copied = copied,
                             onCopy = onCopy,
-                            modifier = Modifier.weight(0.32f)
+                            onSelectHistoryItem = onSelectHistoryItem,
+                            onClearHistory = onClearHistory,
+                            modifier = Modifier.weight(0.36f)
                         )
                         CalculatorKeypad(
                             themeConfig = themeConfig,
@@ -258,27 +252,7 @@ private fun CalculatorPanel(
                             onToggleSign = onToggleSign,
                             onClear = onClear,
                             onBackspace = onBackspace,
-                            modifier = Modifier.weight(0.68f)
-                        )
-                    }
-
-                    ActiveView.HISTORY -> {
-                        HistoryPanel(
-                            history = state.history,
-                            displayColor = themeConfig.display,
-                            displayText = themeConfig.displayText,
-                            textColor = bgText,
-                            accentColor = themeConfig.keyOperator,
-                            accentText = themeConfig.keyOperatorText,
-                            onSelect = { item ->
-                                onSelectHistoryItem(item)
-                                activeView = ActiveView.CALCULATOR
-                            },
-                            onClearAll = onClearHistory,
-                            onBack = { activeView = ActiveView.CALCULATOR },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
+                            modifier = Modifier.weight(0.64f)
                         )
                     }
 
@@ -309,6 +283,7 @@ private fun CalculatorPanel(
                 }
             }
 
+            // Menu suspenso de 3 pontos alinhado à esquerda (afastado de minimizar/fechar)
             if (menuExpanded) {
                 Box(
                     modifier = Modifier
@@ -317,8 +292,8 @@ private fun CalculatorPanel(
                 )
                 Surface(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 34.dp, end = 48.dp)
+                        .align(Alignment.TopStart)
+                        .padding(top = 34.dp, start = 8.dp)
                         .width(142.dp),
                     color = themeConfig.header,
                     shape = RoundedCornerShape(12.dp),
@@ -394,16 +369,13 @@ private fun CalculatorHeader(
     headerText: Color,
     accentColor: Color,
     transparency: Float,
-    historyCount: Int,
-    activeView: ActiveView,
     onTransparencyChange: (Float) -> Unit,
-    onToggleHistory: () -> Unit,
     onToggleMenu: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(34.dp)
@@ -414,63 +386,51 @@ private fun CalculatorHeader(
                     onDrag(dragAmount.x, dragAmount.y)
                 }
             }
-            .padding(start = 8.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 4.dp)
     ) {
-        DiscreteOpacityControl(
-            transparency = transparency,
-            textColor = headerText,
-            accentColor = accentColor,
-            onTransparencyChange = onTransparencyChange
-        )
-
-        Spacer(modifier = Modifier.weight(1f))
-
+        // Menu de 3 pontos na esquerda, afastado de minimizar/fechar
         Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(7.dp))
-                .background(
-                    if (activeView == ActiveView.HISTORY) accentColor
-                    else headerText.copy(alpha = 0.10f)
-                )
-                .clickable(onClick = onToggleHistory)
-                .padding(horizontal = 6.dp, vertical = 3.dp)
-                .semantics { contentDescription = "Histórico de cálculos" }
+            modifier = Modifier.align(Alignment.CenterStart)
         ) {
-            Text(
-                text = if (historyCount > 0) "Hist ($historyCount)" else "Hist",
-                color = if (activeView == ActiveView.HISTORY) {
-                    CalculatorThemeRepository.contrastTextFor(accentColor)
-                } else {
-                    headerText.copy(alpha = 0.9f)
-                },
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold
+            WindowControl(
+                label = "⋮",
+                tint = headerText,
+                description = "Mais opções",
+                onClick = onToggleMenu
             )
         }
 
-        Spacer(modifier = Modifier.width(2.dp))
+        // Controle deslizante discreto (bolinha) centralizado na barra superior
+        Box(
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            DiscreteOpacityControl(
+                transparency = transparency,
+                textColor = headerText,
+                accentColor = accentColor,
+                onTransparencyChange = onTransparencyChange
+            )
+        }
 
-        WindowControl(
-            label = "⋮",
-            tint = headerText,
-            description = "Mais opções",
-            onClick = onToggleMenu
-        )
+        // Controles de janela na direita
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WindowControl(
+                label = "–",
+                tint = headerText,
+                description = "Minimizar",
+                onClick = onMinimize
+            )
 
-        WindowControl(
-            label = "–",
-            tint = headerText,
-            description = "Minimizar",
-            onClick = onMinimize
-        )
-
-        WindowControl(
-            label = "✕",
-            tint = headerText,
-            description = "Fechar calculadora",
-            onClick = onClose
-        )
+            WindowControl(
+                label = "✕",
+                tint = headerText,
+                description = "Fechar calculadora",
+                onClick = onClose
+            )
+        }
     }
 }
 
@@ -496,7 +456,7 @@ private fun DiscreteOpacityControl(
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .width(54.dp)
+                .width(56.dp)
                 .height(22.dp)
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
@@ -562,125 +522,6 @@ private fun DiscreteOpacityControl(
                     fontWeight = FontWeight.Bold
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun HistoryPanel(
-    history: List<HistoryItem>,
-    displayColor: Color,
-    displayText: Color,
-    textColor: Color,
-    accentColor: Color,
-    accentText: Color,
-    onSelect: (HistoryItem) -> Unit,
-    onClearAll: () -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Histórico de cálculos",
-                color = textColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            if (history.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0x33EF4444))
-                        .clickable(onClick = onClearAll)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "Apagar tudo",
-                        color = Color(0xFFF87171),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        if (history.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(displayColor.copy(alpha = 0.65f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Nenhum cálculo realizado nesta sessão.\nO histórico é mantido até fechar ou apagar.",
-                    color = displayText.copy(alpha = 0.65f),
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(history) { item ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(displayColor)
-                            .clickable { onSelect(item) }
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        Text(
-                            text = "${item.expression} =",
-                            color = displayText.copy(alpha = 0.65f),
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = item.result,
-                            color = displayText,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(accentColor)
-                .clickable(onClick = onBack)
-                .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Voltar ao teclado",
-                color = accentText,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
         }
     }
 }
@@ -998,16 +839,98 @@ private fun CalculatorDisplay(
     state: CalcState,
     displayColor: Color,
     displayText: Color,
+    accentColor: Color,
     copied: Boolean,
     onCopy: () -> Unit,
+    onSelectHistoryItem: (HistoryItem) -> Unit,
+    onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val orderedHistory = remember(state.history) { state.history.asReversed() }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(orderedHistory.size) {
+        if (orderedHistory.isNotEmpty()) {
+            listState.scrollToItem(orderedHistory.lastIndex)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(displayColor)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
+        // Histórico integrado diretamente no topo do display
+        if (orderedHistory.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.48f),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(displayText.copy(alpha = 0.10f))
+                        .clickable(onClick = onClearHistory)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .semantics { contentDescription = "Apagar histórico" }
+                ) {
+                    Text(
+                        text = "limpar hist.",
+                        color = displayText.copy(alpha = 0.65f),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    items(orderedHistory) { item ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .clickable { onSelectHistoryItem(item) }
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${item.expression} = ",
+                                color = displayText.copy(alpha = 0.55f),
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = item.result,
+                                color = accentColor,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                color = displayText.copy(alpha = 0.12f),
+                thickness = 0.6.dp,
+                modifier = Modifier.padding(vertical = 3.dp)
+            )
+        }
+
+        // Expressão ativa + botão copiar
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = state.expression.ifBlank { " " },
@@ -1036,16 +959,20 @@ private fun CalculatorDisplay(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        // Resultado/entrada atual
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(if (orderedHistory.isNotEmpty()) 0.52f else 1f),
             contentAlignment = Alignment.CenterEnd
         ) {
             val length = state.display.length.coerceAtLeast(1)
+            val maxFont = if (orderedHistory.isNotEmpty()) 34f else 44f
             val fontSize = (maxWidth.value / (length * 0.62f))
-                .coerceIn(16f, 44f)
+                .coerceIn(16f, maxFont)
                 .sp
             Text(
                 text = state.display,
