@@ -240,7 +240,7 @@ private fun CalculatorPanel(
                             onCopy = onCopy,
                             onSelectHistoryItem = onSelectHistoryItem,
                             onClearHistory = onClearHistory,
-                            modifier = Modifier.weight(0.36f)
+                            modifier = Modifier.weight(0.38f)
                         )
                         CalculatorKeypad(
                             themeConfig = themeConfig,
@@ -252,7 +252,7 @@ private fun CalculatorPanel(
                             onToggleSign = onToggleSign,
                             onClear = onClear,
                             onBackspace = onBackspace,
-                            modifier = Modifier.weight(0.64f)
+                            modifier = Modifier.weight(0.62f)
                         )
                     }
 
@@ -375,10 +375,9 @@ private fun CalculatorHeader(
     onMinimize: () -> Unit,
     onClose: () -> Unit
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(34.dp)
             .background(headerColor)
             .pointerInput(Unit) {
                 detectDragGestures { change, dragAmount ->
@@ -386,50 +385,69 @@ private fun CalculatorHeader(
                     onDrag(dragAmount.x, dragAmount.y)
                 }
             }
-            .padding(horizontal = 4.dp)
     ) {
-        // Menu de 3 pontos na esquerda, afastado de minimizar/fechar
+        val compact = maxWidth < 220.dp
+        val barHeight = if (compact) 28.dp else 34.dp
+        val controlSize = if (compact) 22.dp else 26.dp
+        val controlFont = if (compact) 12.sp else 14.sp
+        val sliderWidth = if (compact) 40.dp else 56.dp
+
         Box(
-            modifier = Modifier.align(Alignment.CenterStart)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(barHeight)
+                .padding(horizontal = if (compact) 2.dp else 4.dp)
         ) {
-            WindowControl(
-                label = "⋮",
-                tint = headerText,
-                description = "Mais opções",
-                onClick = onToggleMenu
-            )
-        }
+            // Menu de 3 pontos na esquerda, afastado de minimizar/fechar
+            Box(
+                modifier = Modifier.align(Alignment.CenterStart)
+            ) {
+                WindowControl(
+                    label = "⋮",
+                    tint = headerText,
+                    description = "Mais opções",
+                    size = controlSize,
+                    fontSize = controlFont,
+                    onClick = onToggleMenu
+                )
+            }
 
-        // Controle deslizante discreto (bolinha) centralizado na barra superior
-        Box(
-            modifier = Modifier.align(Alignment.Center)
-        ) {
-            DiscreteOpacityControl(
-                transparency = transparency,
-                textColor = headerText,
-                accentColor = accentColor,
-                onTransparencyChange = onTransparencyChange
-            )
-        }
+            // Controle deslizante discreto (bolinha) centralizado na barra superior
+            Box(
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                DiscreteOpacityControl(
+                    transparency = transparency,
+                    textColor = headerText,
+                    accentColor = accentColor,
+                    trackWidth = sliderWidth,
+                    onTransparencyChange = onTransparencyChange
+                )
+            }
 
-        // Controles de janela na direita
-        Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            WindowControl(
-                label = "–",
-                tint = headerText,
-                description = "Minimizar",
-                onClick = onMinimize
-            )
+            // Controles de janela na direita
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                WindowControl(
+                    label = "–",
+                    tint = headerText,
+                    description = "Minimizar",
+                    size = controlSize,
+                    fontSize = controlFont,
+                    onClick = onMinimize
+                )
 
-            WindowControl(
-                label = "✕",
-                tint = headerText,
-                description = "Fechar calculadora",
-                onClick = onClose
-            )
+                WindowControl(
+                    label = "✕",
+                    tint = headerText,
+                    description = "Fechar calculadora",
+                    size = controlSize,
+                    fontSize = controlFont,
+                    onClick = onClose
+                )
+            }
         }
     }
 }
@@ -439,6 +457,7 @@ private fun DiscreteOpacityControl(
     transparency: Float,
     textColor: Color,
     accentColor: Color,
+    trackWidth: androidx.compose.ui.unit.Dp = 56.dp,
     onTransparencyChange: (Float) -> Unit
 ) {
     var dragging by remember { mutableStateOf(false) }
@@ -456,7 +475,7 @@ private fun DiscreteOpacityControl(
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .width(56.dp)
+                .width(trackWidth)
                 .height(22.dp)
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
@@ -820,17 +839,19 @@ private fun WindowControl(
     label: String,
     tint: Color,
     description: String,
+    size: androidx.compose.ui.unit.Dp = 26.dp,
+    fontSize: androidx.compose.ui.unit.TextUnit = 14.sp,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(size)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Text(text = label, color = tint.copy(alpha = 0.9f), fontSize = 14.sp)
+        Text(text = label, color = tint.copy(alpha = 0.9f), fontSize = fontSize)
     }
 }
 
@@ -860,11 +881,14 @@ private fun CalculatorDisplay(
         modifier = modifier
             .fillMaxWidth()
             .background(displayColor)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        // Reserva no máximo ~40% da altura do display para a sequência (até ~2-3 linhas),
-        // garantindo que o número principal no visor nunca seja comprimido
-        val maxHistoryHeight = (maxHeight * 0.42f).coerceAtLeast(22.dp)
+        val compactDisplay = maxHeight < 105.dp || maxWidth < 210.dp
+        val historyFont = if (compactDisplay) 9.sp else 11.sp
+        val exprFont = if (compactDisplay) 9.sp else 11.sp
+        val badgeFont = if (compactDisplay) 7.5.sp else 8.5.sp
+        // Reserva ~40% da altura do display para a sequência (até ~2 linhas visíveis no modo reduzido)
+        val maxHistoryHeight = (maxHeight * 0.42f).coerceAtLeast(if (compactDisplay) 16.dp else 22.dp)
 
         Column(modifier = Modifier.fillMaxSize()) {
             if (sequenceItems.isNotEmpty()) {
@@ -877,21 +901,24 @@ private fun CalculatorDisplay(
                     Box(
                         modifier = Modifier
                             .padding(top = 1.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(5.dp))
                             .background(displayText.copy(alpha = 0.10f))
                             .clickable(onClick = onClearHistory)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .padding(
+                                horizontal = if (compactDisplay) 4.dp else 6.dp,
+                                vertical = if (compactDisplay) 1.dp else 2.dp
+                            )
                             .semantics { contentDescription = "Apagar histórico" }
                     ) {
                         Text(
                             text = "limpar",
                             color = displayText.copy(alpha = 0.65f),
-                            fontSize = 8.sp,
+                            fontSize = badgeFont,
                             fontWeight = FontWeight.Medium
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(if (compactDisplay) 4.dp else 6.dp))
 
                     // Quebra de linha automática ao preencher a largura do display;
                     // rola verticalmente apenas quando ultrapassar o limite máximo de linhas
@@ -902,20 +929,21 @@ private fun CalculatorDisplay(
                     ) {
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(if (compactDisplay) 3.dp else 4.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(if (compactDisplay) 1.dp else 2.dp)
                         ) {
                             sequenceItems.forEach { item ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(5.dp))
+                                        .clip(RoundedCornerShape(4.dp))
                                         .clickable { onSelectHistoryItem(item) }
-                                        .padding(horizontal = 3.dp, vertical = 1.dp)
+                                        .padding(horizontal = 2.dp, vertical = 0.5.dp)
                                 ) {
                                     Text(
                                         text = item.expression,
-                                        color = displayText.copy(alpha = 0.80f),
-                                        fontSize = 11.sp,
+                                        color = displayText.copy(alpha = 0.82f),
+                                        fontSize = historyFont,
+                                        lineHeight = historyFont,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         softWrap = false
@@ -928,8 +956,8 @@ private fun CalculatorDisplay(
 
                 HorizontalDivider(
                     color = displayText.copy(alpha = 0.12f),
-                    thickness = 0.6.dp,
-                    modifier = Modifier.padding(vertical = 3.dp)
+                    thickness = 0.5.dp,
+                    modifier = Modifier.padding(vertical = if (compactDisplay) 1.5.dp else 3.dp)
                 )
             }
 
@@ -938,32 +966,34 @@ private fun CalculatorDisplay(
                 Text(
                     text = state.expression.ifBlank { " " },
                     color = displayText.copy(alpha = 0.65f),
-                    fontSize = 11.sp,
+                    fontSize = exprFont,
+                    lineHeight = exprFont,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.End,
                     modifier = Modifier.weight(1f)
                 )
                 if (!state.error) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(if (compactDisplay) 5.dp else 8.dp))
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(7.dp))
+                            .clip(RoundedCornerShape(6.dp))
                             .background(displayText.copy(alpha = 0.12f))
                             .clickable(onClick = onCopy)
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                            .padding(
+                                horizontal = if (compactDisplay) 5.dp else 7.dp,
+                                vertical = if (compactDisplay) 1.dp else 2.dp
+                            )
                     ) {
                         Text(
                             text = if (copied) "copiado" else "copiar",
                             color = if (copied) Color(0xFF22C55E) else displayText.copy(alpha = 0.8f),
-                            fontSize = 9.sp,
+                            fontSize = badgeFont,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(2.dp))
 
             // Número principal / total: escala proporcionalmente tanto à largura quanto à altura ao redimensionar
             BoxWithConstraints(
@@ -974,10 +1004,10 @@ private fun CalculatorDisplay(
             ) {
                 val length = state.display.length.coerceAtLeast(1)
                 val byWidth = maxWidth.value / (length * 0.64f)
-                val byHeight = maxHeight.value * 0.72f
+                val byHeight = maxHeight.value * 0.78f
                 val maxFont = if (sequenceItems.isNotEmpty()) 36f else 44f
                 val fontSize = minOf(byWidth, byHeight)
-                    .coerceIn(13f, maxFont)
+                    .coerceIn(11f, maxFont)
                     .sp
                 Text(
                     text = state.display,
@@ -1064,27 +1094,41 @@ private fun CalculatorKeypad(
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth()
     ) {
-        rows.forEach { row ->
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                row.forEach { key ->
-                    KeyButton(
-                        key = key,
-                        themeConfig = themeConfig,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
+        val compactKeys = maxHeight < 180.dp || maxWidth < 210.dp
+        val pad = if (compactKeys) 4.dp else 8.dp
+        val gap = if (compactKeys) 3.dp else 6.dp
+        val corner = if (compactKeys) 7.dp else 11.dp
+        val keyHeightApprox = ((maxHeight.value - pad.value * 2 - gap.value * 4) / 5f).coerceAtLeast(16f)
+        val keyWidthApprox = ((maxWidth.value - pad.value * 2 - gap.value * 3) / 4f).coerceAtLeast(24f)
+        val baseFont = (minOf(keyHeightApprox * 0.48f, keyWidthApprox * 0.42f)).coerceIn(10f, 18f)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = pad, end = pad, top = gap, bottom = pad),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            rows.forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    row.forEach { key ->
+                        KeyButton(
+                            key = key,
+                            themeConfig = themeConfig,
+                            cornerRadius = corner,
+                            fontSize = if (key.kind == KeyKind.ACCENT) (baseFont + 1.5f).sp else baseFont.sp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
                 }
             }
         }
@@ -1095,6 +1139,8 @@ private fun CalculatorKeypad(
 private fun KeyButton(
     key: KeySpec,
     themeConfig: CalculatorThemeConfig,
+    cornerRadius: androidx.compose.ui.unit.Dp = 11.dp,
+    fontSize: androidx.compose.ui.unit.TextUnit = 18.sp,
     modifier: Modifier = Modifier
 ) {
     val background = when (key.kind) {
@@ -1111,7 +1157,7 @@ private fun KeyButton(
     }
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(cornerRadius))
             .background(background)
             .clickable(onClick = key.action),
         contentAlignment = Alignment.Center
@@ -1119,7 +1165,8 @@ private fun KeyButton(
         Text(
             text = key.label,
             color = foreground,
-            fontSize = if (key.kind == KeyKind.ACCENT) 20.sp else 18.sp,
+            fontSize = fontSize,
+            lineHeight = fontSize,
             fontWeight = if (key.kind == KeyKind.ACCENT || key.kind == KeyKind.OPERATOR) {
                 FontWeight.Bold
             } else {

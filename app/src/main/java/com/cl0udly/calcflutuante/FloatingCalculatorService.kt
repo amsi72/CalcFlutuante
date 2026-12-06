@@ -152,8 +152,8 @@ class FloatingCalculatorService : Service(),
 
         val screenWidth = screenWidth()
         val screenHeight = screenHeight()
-        val minWidth = dp(250)
-        val minHeight = dp(380)
+        val minWidth = dp(165)
+        val minHeight = dp(245)
         val width = min(dp(330), max(minWidth, screenWidth - dp(24)))
         val height = min(dp(500), max(minHeight, screenHeight - dp(72)))
 
@@ -261,8 +261,8 @@ class FloatingCalculatorService : Service(),
 
     private fun resizeBy(dx: Float, dy: Float) {
         val view = overlayView ?: return
-        val minWidth = dp(250)
-        val minHeight = dp(380)
+        val minWidth = dp(165)
+        val minHeight = dp(245)
         val newWidth = (windowParams.width + dx.roundToInt())
             .coerceIn(minWidth, max(minWidth, screenWidth()))
         val newHeight = (windowParams.height + dy.roundToInt())
@@ -291,8 +291,8 @@ class FloatingCalculatorService : Service(),
         if (!minimizedState.value) return
         val view = overlayView ?: return
         minimizedState.value = false
-        windowParams.width = max(savedWidth, dp(250))
-        windowParams.height = max(savedHeight, dp(380))
+        windowParams.width = max(savedWidth, dp(165))
+        windowParams.height = max(savedHeight, dp(245))
         clampWindow()
         windowManager.updateViewLayout(view, windowParams)
     }
