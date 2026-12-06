@@ -34,7 +34,7 @@ object CalculatorEngine {
 
     private val mathContext = MathContext(24, RoundingMode.HALF_UP)
     private const val MAX_INPUT_DIGITS = 15
-    private const val MAX_HISTORY_ITEMS = 50
+    private const val MAX_HISTORY_ITEMS = 100
 
     fun digit(state: CalcState, digit: Char): CalcState {
         if (!digit.isDigit()) return state
@@ -81,6 +81,7 @@ object CalculatorEngine {
     fun operator(state: CalcState, operator: Operator): CalcState {
         if (state.error) return state
         val current = parse(state.display)
+        val formattedCurrent = format(current)
         var accumulator = state.accumulator
         var display = state.display
         var updatedHistory = state.history
@@ -90,16 +91,15 @@ object CalculatorEngine {
             val result = calculate(left, current, state.pending)
                 ?: return errorState("Divisão por zero", state.history)
             val formattedResult = format(result)
-            updatedHistory = appendHistory(
-                updatedHistory,
-                "${format(left)} ${state.pending.symbol} ${format(current)}",
-                formattedResult
-            )
+            // Registra na fita horizontal apenas o operador e o número digitado (sem o total intermediário)
+            updatedHistory = appendToken(updatedHistory, "${state.pending.symbol} $formattedCurrent", formattedCurrent)
             accumulator = result
             display = formattedResult
         } else if (state.pending == null || accumulator == null) {
+            // Início de nova sequência: registra o primeiro número digitado
+            updatedHistory = appendToken(updatedHistory, formattedCurrent, formattedCurrent)
             accumulator = current
-            display = format(current)
+            display = formattedCurrent
         }
 
         val safeAccumulator = accumulator ?: current
@@ -117,14 +117,20 @@ object CalculatorEngine {
     fun equals(state: CalcState): CalcState {
         if (state.error) return state
         val current = parse(state.display)
+        val formattedCurrent = format(current)
         val operator = state.pending
         if (operator == null) {
-            val formatted = format(current)
+            val nextHistory = if (state.history.isEmpty() && current.signum() != 0) {
+                appendToken(state.history, formattedCurrent, formattedCurrent)
+            } else {
+                state.history
+            }
             return state.copy(
-                display = formatted,
-                expression = "$formatted =",
+                display = formattedCurrent,
+                expression = "$formattedCurrent =",
                 replaceDisplay = true,
-                justEvaluated = true
+                justEvaluated = true,
+                history = nextHistory
             )
         }
 
@@ -132,7 +138,13 @@ object CalculatorEngine {
         val result = calculate(accumulator, current, operator)
             ?: return errorState("Divisão por zero", state.history)
         val formattedResult = format(result)
-        val exprText = "${format(accumulator)} ${operator.symbol} ${format(current)}"
+        val exprText = "${format(accumulator)} ${operator.symbol} $formattedCurrent"
+        // Registra apenas o operador e o número adicionado; o total permanece apenas no display
+        val nextHistory = if (!state.replaceDisplay) {
+            appendToken(state.history, "${operator.symbol} $formattedCurrent", formattedCurrent)
+        } else {
+            state.history
+        }
         return state.copy(
             display = formattedResult,
             expression = "$exprText =",
@@ -140,7 +152,7 @@ object CalculatorEngine {
             pending = null,
             replaceDisplay = true,
             justEvaluated = true,
-            history = appendHistory(state.history, exprText, formattedResult)
+            history = nextHistory
         )
     }
 
@@ -200,10 +212,10 @@ object CalculatorEngine {
     /** Limpa apenas o cálculo atual (C), mantendo o histórico até o fechamento ou apagamento geral. */
     fun clear(state: CalcState): CalcState = CalcState(history = state.history)
 
-    /** Apaga completamente o histórico de cálculos (apagamento geral). */
+    /** Apaga completamente o histórico de números (apagamento geral). */
     fun clearHistory(state: CalcState): CalcState = state.copy(history = emptyList())
 
-    /** Reutiliza um resultado selecionado no histórico diretamente no visor atual. */
+    /** Reutiliza um número selecionado no histórico diretamente no visor atual. */
     fun applyHistoryResult(state: CalcState, resultValue: String): CalcState {
         val parsed = parse(resultValue)
         val formatted = format(parsed)
@@ -224,18 +236,17 @@ object CalculatorEngine {
         }
     }
 
-    private fun appendHistory(
+    private fun appendToken(
         current: List<HistoryItem>,
-        expression: String,
-        result: String
+        tokenText: String,
+        numericValue: String
     ): List<HistoryItem> {
-        val next = ArrayList<HistoryItem>(minOf(current.size + 1, MAX_HISTORY_ITEMS))
-        next.add(HistoryItem(expression = expression, result = result))
-        val limit = MAX_HISTORY_ITEMS - 1
-        for (i in 0 until minOf(current.size, limit)) {
-            next.add(current[i])
+        val trimmed = if (current.size >= MAX_HISTORY_ITEMS) {
+            current.drop(current.size - MAX_HISTORY_ITEMS + 1)
+        } else {
+            current
         }
-        return next
+        return trimmed + HistoryItem(expression = tokenText, result = numericValue)
     }
 
     private fun calculate(

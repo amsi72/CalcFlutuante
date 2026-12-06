@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -240,7 +240,7 @@ private fun CalculatorPanel(
                             onCopy = onCopy,
                             onSelectHistoryItem = onSelectHistoryItem,
                             onClearHistory = onClearHistory,
-                            modifier = Modifier.weight(0.36f)
+                            modifier = Modifier.weight(0.33f)
                         )
                         CalculatorKeypad(
                             themeConfig = themeConfig,
@@ -252,7 +252,7 @@ private fun CalculatorPanel(
                             onToggleSign = onToggleSign,
                             onClear = onClear,
                             onBackspace = onBackspace,
-                            modifier = Modifier.weight(0.64f)
+                            modifier = Modifier.weight(0.67f)
                         )
                     }
 
@@ -846,12 +846,12 @@ private fun CalculatorDisplay(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val orderedHistory = remember(state.history) { state.history.asReversed() }
+    val sequenceItems = state.history
     val listState = rememberLazyListState()
 
-    LaunchedEffect(orderedHistory.size) {
-        if (orderedHistory.isNotEmpty()) {
-            listState.scrollToItem(orderedHistory.lastIndex)
+    LaunchedEffect(sequenceItems.size) {
+        if (sequenceItems.isNotEmpty()) {
+            listState.scrollToItem(sequenceItems.lastIndex)
         }
     }
 
@@ -861,13 +861,13 @@ private fun CalculatorDisplay(
             .background(displayColor)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        // Histórico integrado diretamente no topo do display
-        if (orderedHistory.isNotEmpty()) {
+        // Histórico horizontal na parte superior do display apenas com os números/operadores digitados
+        if (sequenceItems.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.48f),
-                verticalAlignment = Alignment.Top
+                    .height(22.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
@@ -878,7 +878,7 @@ private fun CalculatorDisplay(
                         .semantics { contentDescription = "Apagar histórico" }
                 ) {
                     Text(
-                        text = "limpar hist.",
+                        text = "limpar",
                         color = displayText.copy(alpha = 0.65f),
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Medium
@@ -887,36 +887,26 @@ private fun CalculatorDisplay(
 
                 Spacer(modifier = Modifier.width(6.dp))
 
-                LazyColumn(
+                LazyRow(
                     state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    horizontalAlignment = Alignment.End
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(orderedHistory) { item ->
-                        Row(
+                    items(sequenceItems) { item ->
+                        Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(5.dp))
                                 .clickable { onSelectHistoryItem(item) }
-                                .padding(horizontal = 4.dp, vertical = 1.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 3.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = "${item.expression} = ",
-                                color = displayText.copy(alpha = 0.55f),
-                                fontSize = 10.sp,
+                                text = item.expression,
+                                color = displayText.copy(alpha = 0.78f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = item.result,
-                                color = accentColor,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                softWrap = false
                             )
                         }
                     }
@@ -966,11 +956,11 @@ private fun CalculatorDisplay(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(if (orderedHistory.isNotEmpty()) 0.52f else 1f),
+                .weight(if (sequenceItems.isNotEmpty()) 0.72f else 1f),
             contentAlignment = Alignment.CenterEnd
         ) {
             val length = state.display.length.coerceAtLeast(1)
-            val maxFont = if (orderedHistory.isNotEmpty()) 34f else 44f
+            val maxFont = if (sequenceItems.isNotEmpty()) 36f else 44f
             val fontSize = (maxWidth.value / (length * 0.62f))
                 .coerceIn(16f, maxFont)
                 .sp
