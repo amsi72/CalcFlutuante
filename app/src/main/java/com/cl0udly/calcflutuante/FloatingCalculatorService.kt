@@ -20,6 +20,7 @@ import android.service.quicksettings.TileService
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,8 +44,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 class FloatingCalculatorService : Service(),
     LifecycleOwner,
@@ -60,10 +63,11 @@ class FloatingCalculatorService : Service(),
     private lateinit var windowParams: WindowManager.LayoutParams
 
     private val minimizedState = mutableStateOf(false)
+    private val transparencyState = mutableFloatStateOf(0f)
+    private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
+
     private var savedWidth = 0
     private var savedHeight = 0
-    private var opacityIndex = 0
-    private val opacityLevels = floatArrayOf(1f, 0.85f, 0.7f)
 
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
@@ -81,6 +85,9 @@ class FloatingCalculatorService : Service(),
         savedStateRegistryController = SavedStateRegistryController.create(this)
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
+
+        transparencyState.floatValue = CalculatorThemeRepository.loadTransparency(this)
+        themeState.value = CalculatorThemeRepository.loadTheme(this)
 
         createNotificationChannel()
         startForegroundNotification()
@@ -146,9 +153,9 @@ class FloatingCalculatorService : Service(),
         val screenWidth = screenWidth()
         val screenHeight = screenHeight()
         val minWidth = dp(250)
-        val minHeight = dp(360)
+        val minHeight = dp(380)
         val width = min(dp(330), max(minWidth, screenWidth - dp(24)))
-        val height = min(dp(480), max(minHeight, screenHeight - dp(72)))
+        val height = min(dp(495), max(minHeight, screenHeight - dp(72)))
 
         windowParams = WindowManager.LayoutParams(
             width,
@@ -162,7 +169,7 @@ class FloatingCalculatorService : Service(),
             gravity = Gravity.TOP or Gravity.START
             x = max(0, screenWidth - width - dp(12))
             y = max(dp(40), (screenHeight - height) / 3)
-            alpha = opacityLevels[opacityIndex]
+            alpha = (1f - transparencyState.floatValue).coerceIn(0.10f, 1f)
             title = "CalcFlutuante"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode =
@@ -183,9 +190,13 @@ class FloatingCalculatorService : Service(),
                     service.getSystemService(ClipboardManager::class.java)
                 }
                 val minimized by minimizedState
+                val transparency by transparencyState
+                val themeConfig by themeState
 
                 FloatingCalculatorContent(
                     state = calcState,
+                    themeConfig = themeConfig,
+                    transparency = transparency,
                     minimized = minimized,
                     copied = copied,
                     onDigit = { calcState = CalculatorEngine.digit(calcState, it) },
@@ -213,7 +224,8 @@ class FloatingCalculatorService : Service(),
                     onMinimize = ::minimizeWindow,
                     onRestore = ::restoreWindow,
                     onClose = { stopSelf() },
-                    onCycleOpacity = ::cycleOpacity
+                    onTransparencyChange = ::updateTransparency,
+                    onThemeChange = ::updateTheme
                 )
             }
         }
@@ -232,21 +244,27 @@ class FloatingCalculatorService : Service(),
 
     private fun moveBy(dx: Float, dy: Float) {
         val view = overlayView ?: return
-        windowParams.x = (windowParams.x + dx.toInt())
+        val newX = (windowParams.x + dx.roundToInt())
             .coerceIn(0, max(0, screenWidth() - windowParams.width))
-        windowParams.y = (windowParams.y + dy.toInt())
+        val newY = (windowParams.y + dy.roundToInt())
             .coerceIn(0, max(0, screenHeight() - windowParams.height))
+        if (newX == windowParams.x && newY == windowParams.y) return
+        windowParams.x = newX
+        windowParams.y = newY
         windowManager.updateViewLayout(view, windowParams)
     }
 
     private fun resizeBy(dx: Float, dy: Float) {
         val view = overlayView ?: return
         val minWidth = dp(250)
-        val minHeight = dp(360)
-        windowParams.width = (windowParams.width + dx.toInt())
+        val minHeight = dp(380)
+        val newWidth = (windowParams.width + dx.roundToInt())
             .coerceIn(minWidth, max(minWidth, screenWidth()))
-        windowParams.height = (windowParams.height + dy.toInt())
+        val newHeight = (windowParams.height + dy.roundToInt())
             .coerceIn(minHeight, max(minHeight, screenHeight()))
+        if (newWidth == windowParams.width && newHeight == windowParams.height) return
+        windowParams.width = newWidth
+        windowParams.height = newHeight
         clampWindow()
         windowManager.updateViewLayout(view, windowParams)
     }
@@ -269,15 +287,26 @@ class FloatingCalculatorService : Service(),
         val view = overlayView ?: return
         minimizedState.value = false
         windowParams.width = max(savedWidth, dp(250))
-        windowParams.height = max(savedHeight, dp(360))
+        windowParams.height = max(savedHeight, dp(380))
         clampWindow()
         windowManager.updateViewLayout(view, windowParams)
     }
 
-    private fun cycleOpacity() {
-        opacityIndex = (opacityIndex + 1) % opacityLevels.size
-        windowParams.alpha = opacityLevels[opacityIndex]
-        overlayView?.let { windowManager.updateViewLayout(it, windowParams) }
+    private fun updateTransparency(value: Float) {
+        val clamped = value.coerceIn(0f, 0.90f)
+        if (abs(clamped - transparencyState.floatValue) < 0.005f) return
+        transparencyState.floatValue = clamped
+        val newAlpha = (1f - clamped).coerceIn(0.10f, 1f)
+        if (abs(newAlpha - windowParams.alpha) >= 0.005f) {
+            windowParams.alpha = newAlpha
+            overlayView?.let { windowManager.updateViewLayout(it, windowParams) }
+        }
+        CalculatorThemeRepository.saveTransparency(this, clamped)
+    }
+
+    private fun updateTheme(config: CalculatorThemeConfig) {
+        themeState.value = config
+        CalculatorThemeRepository.saveTheme(this, config)
     }
 
     private fun clampWindow() {

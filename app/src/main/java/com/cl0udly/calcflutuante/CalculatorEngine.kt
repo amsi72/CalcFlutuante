@@ -1,5 +1,6 @@
 package com.cl0udly.calcflutuante
 
+import androidx.compose.runtime.Immutable
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -11,6 +12,7 @@ enum class Operator(val symbol: String) {
     DIVIDE("÷")
 }
 
+@Immutable
 data class CalcState(
     val display: String = "0",
     val expression: String = "",

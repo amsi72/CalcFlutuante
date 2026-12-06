@@ -151,7 +151,7 @@ private fun MainScreen() {
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = "☁", fontSize = 44.sp)
+                Text(text = "=", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.height(18.dp))
