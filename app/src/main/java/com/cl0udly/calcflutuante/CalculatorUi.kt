@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -308,7 +309,6 @@ private fun CalculatorPanel(
                 }
             }
 
-            // Menu suspenso de 3 pontos (próximo ao botão minimizar)
             if (menuExpanded) {
                 Box(
                     modifier = Modifier
@@ -417,7 +417,6 @@ private fun CalculatorHeader(
             .padding(start = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Controle deslizante discreto (bolinha) com percentual visível apenas ao deslizar
         DiscreteOpacityControl(
             transparency = transparency,
             textColor = headerText,
@@ -427,7 +426,6 @@ private fun CalculatorHeader(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // Botão discreto do Histórico de Cálculos
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(7.dp))
@@ -453,7 +451,6 @@ private fun CalculatorHeader(
 
         Spacer(modifier = Modifier.width(2.dp))
 
-        // Menu de 3 pontos próximo ao botão minimizar
         WindowControl(
             label = "⋮",
             tint = headerText,
@@ -489,6 +486,9 @@ private fun DiscreteOpacityControl(
         mutableFloatStateOf((transparency / 0.90f).coerceIn(0f, 1f))
     }
     val percent = ((dragFraction * 90f).roundToInt()).coerceIn(0, 90)
+    val density = LocalDensity.current
+    val thumbSize = 11.dp
+    val thumbSizePx = with(density) { thumbSize.toPx() }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -521,10 +521,8 @@ private fun DiscreteOpacityControl(
                 },
             contentAlignment = Alignment.CenterStart
         ) {
-            val thumbSize = 11.dp
-            val maxTravelPx = (constraints.maxWidth - thumbSize.toPx()).coerceAtLeast(0f)
+            val maxTravelPx = (constraints.maxWidth.toFloat() - thumbSizePx).coerceAtLeast(0f)
 
-            // Trilha fina discreta
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -532,7 +530,6 @@ private fun DiscreteOpacityControl(
                     .clip(CircleShape)
                     .background(textColor.copy(alpha = 0.25f))
             )
-            // Preenchimento ativo
             Box(
                 modifier = Modifier
                     .fillMaxWidth(dragFraction.coerceIn(0.02f, 1f))
@@ -540,7 +537,6 @@ private fun DiscreteOpacityControl(
                     .clip(CircleShape)
                     .background(accentColor)
             )
-            // Pequena bolinha deslizante
             Box(
                 modifier = Modifier
                     .offset { IntOffset((dragFraction * maxTravelPx).roundToInt(), 0) }
@@ -551,7 +547,6 @@ private fun DiscreteOpacityControl(
             )
         }
 
-        // Percentual exibido exclusivamente enquanto o usuário desliza
         if (dragging) {
             Spacer(modifier = Modifier.width(5.dp))
             Box(
@@ -627,8 +622,7 @@ private fun HistoryPanel(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Nenhum cálculo realizado nesta sessão.
-O histórico é mantido até fechar ou apagar.",
+                    text = "Nenhum cálculo realizado nesta sessão.\nO histórico é mantido até fechar ou apagar.",
                     color = displayText.copy(alpha = 0.65f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
@@ -747,8 +741,7 @@ private fun AboutPanel(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "© 2026 Amsi72.
-Todos os direitos reservados.",
+                text = "© 2026 Amsi72.\nTodos os direitos reservados.",
                 color = textColor.copy(alpha = 0.72f),
                 fontSize = 10.sp,
                 lineHeight = 14.sp,
