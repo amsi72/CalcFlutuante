@@ -203,7 +203,7 @@ object CalculatorEngine {
     /** Apaga completamente o histórico de cálculos (apagamento geral). */
     fun clearHistory(state: CalcState): CalcState = state.copy(history = emptyList())
 
-    /** Reutiliza um resultado selecionado no histórico no visor atual. */
+    /** Reutiliza um resultado selecionado no histórico diretamente no visor atual. */
     fun applyHistoryResult(state: CalcState, resultValue: String): CalcState {
         val parsed = parse(resultValue)
         val formatted = format(parsed)

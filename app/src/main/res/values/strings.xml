@@ -1,39 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CalcFlutuante</string>
-    <string name="main_subtitle">Calculadora rápida sobre qualquer aplicativo</string>
-
-    <!-- Quick Settings Tile -->
     <string name="tile_label">Calculadora</string>
-    <string name="tile_subtitle_permission">Permitir sobreposição</string>
-    <string name="tile_subtitle_open">Aberta</string>
-    <string name="tile_subtitle_closed">Fechada</string>
-
-    <!-- Notificação do Serviço -->
-    <string name="notification_channel_name">Calculadora Flutuante</string>
-    <string name="notification_channel_description">Mantém a calculadora visível sobre outros aplicativos</string>
-    <string name="notification_title">CalcFlutuante ativa</string>
-    <string name="notification_text">Toque para abrir as configurações ou feche pelo botão abaixo</string>
-    <string name="notification_action_close">Fechar</string>
-
-    <!-- Tela Principal -->
-    <string name="permission_granted_title">Sobreposição permitida</string>
-    <string name="permission_pending_title">Permissão necessária</string>
-    <string name="permission_grant">Permitir</string>
-    <string name="permission_grant_action">Conceder permissão de sobreposição</string>
-    <string name="permission_granted_text">O aplicativo já pode exibir a calculadora flutuante sobre outros apps.</string>
-    <string name="permission_pending_text">Ative a opção “Sobrepor a outros apps” para que a janela flutuante funcione.</string>
-
+    <string name="main_subtitle">Calculadora básica em janela flutuante com opacidade ajustável sobre qualquer aplicativo.</string>
+    <string name="permission_granted_title">Sobreposição autorizada</string>
+    <string name="permission_pending_title">Permissão de sobreposição necessária</string>
+    <string name="permission_granted_text">O CalcFlutuante pode aparecer sobre outros aplicativos.</string>
+    <string name="permission_pending_text">Conceda a permissão para exibir a calculadora flutuante sobre outros aplicativos.</string>
+    <string name="permission_grant">Autorizar</string>
+    <string name="permission_grant_action">Autorizar sobreposição</string>
     <string name="open_calculator">Abrir calculadora flutuante</string>
     <string name="close_calculator">Fechar calculadora flutuante</string>
-
     <string name="tile_card_title">Atalho nas Configurações Rápidas</string>
-    <string name="tile_card_text_modern">Adicione o botão da calculadora diretamente no painel de Configurações Rápidas do Android.</string>
-    <string name="tile_card_text_legacy">Abra o painel de Configurações Rápidas, toque em editar e arraste o bloco “Calculadora” para os atalhos ativos.</string>
+    <string name="tile_card_text_modern">Adicione o bloco da Calculadora ao painel de Configurações Rápidas para abri-la de qualquer tela.</string>
+    <string name="tile_card_text_legacy">Abra o painel de Configurações Rápidas do Android, toque em editar e arraste o bloco Calculadora para os atalhos ativos.</string>
     <string name="tile_add">Adicionar às Configurações Rápidas</string>
-    <string name="tile_added">Atalho adicionado às Configurações Rápidas</string>
-    <string name="tile_already_added">O atalho já está nas Configurações Rápidas</string>
-    <string name="tile_not_added">Não foi possível adicionar o atalho</string>
-
-    <string name="footer_hint">Arraste pela barra superior para mover e pelo canto inferior direito para redimensionar.</string>
+    <string name="tile_added">Bloco adicionado às Configurações Rápidas.</string>
+    <string name="tile_already_added">O bloco já está nas Configurações Rápidas.</string>
+    <string name="tile_not_added">Não foi possível adicionar automaticamente.</string>
+    <string name="notification_channel_name">Calculadora flutuante</string>
+    <string name="notification_channel_description">Mantém a calculadora flutuante ativa sobre outros aplicativos.</string>
+    <string name="notification_title">CalcFlutuante ativo</string>
+    <string name="notification_text">Toque para configurar ou feche pelo botão abaixo.</string>
+    <string name="notification_action_close">Fechar</string>
 </resources>
