@@ -128,6 +128,7 @@ object CalculatorEngine {
             return state.copy(
                 display = formattedCurrent,
                 expression = "$formattedCurrent =",
+                accumulator = current,
                 replaceDisplay = true,
                 justEvaluated = true,
                 history = nextHistory
@@ -139,12 +140,12 @@ object CalculatorEngine {
             ?: return errorState("Divisão por zero", state.history)
         val formattedResult = format(result)
         val exprText = "${format(accumulator)} ${operator.symbol} $formattedCurrent"
-        // Registra apenas o operador e o número adicionado; o total permanece apenas no display
-        val nextHistory = if (!state.replaceDisplay) {
-            appendToken(state.history, "${operator.symbol} $formattedCurrent", formattedCurrent)
-        } else {
-            state.history
-        }
+        // Registra o operador e o operando na fita de histórico e exibe o total no visor principal
+        val nextHistory = appendToken(
+            state.history,
+            "${operator.symbol} $formattedCurrent",
+            formattedCurrent
+        )
         return state.copy(
             display = formattedResult,
             expression = "$exprText =",

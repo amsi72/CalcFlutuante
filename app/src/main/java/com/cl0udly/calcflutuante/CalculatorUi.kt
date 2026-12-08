@@ -602,6 +602,16 @@ private fun AboutPanel(
                 textAlign = TextAlign.Center
             )
 
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Text(
+                text = "Versão ${BuildConfig.VERSION_NAME}",
+                color = textColor.copy(alpha = 0.80f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
+
             Spacer(modifier = Modifier.height(3.dp))
 
             Text(
@@ -1009,11 +1019,12 @@ private fun CalculatorDisplay(
                 }
             }
 
-            // Número principal / total: escala proporcionalmente tanto à largura quanto à altura ao redimensionar
+            // Número principal / total: escala proporcionalmente e mantém altura mínima garantida para exibir o resultado de '='
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .heightIn(min = 22.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
                 val length = state.display.length.coerceAtLeast(1)
