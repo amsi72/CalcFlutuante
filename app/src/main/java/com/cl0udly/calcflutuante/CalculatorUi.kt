@@ -395,7 +395,7 @@ private fun CalculatorPanel(
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(vertical = 26.dp, end = 1.dp)
+                    .padding(start = 0.dp, top = 26.dp, end = 1.dp, bottom = 26.dp)
                     .width(3.dp)
                     .fillMaxHeight(0.45f)
                     .clip(RoundedCornerShape(2.dp))
@@ -1285,5 +1285,3 @@ private fun CalculatorBubble(
         }
     }
 }
-
-@Composable
