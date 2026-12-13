@@ -64,6 +64,9 @@ class FloatingCalculatorService : Service(),
 
     private val minimizedState = mutableStateOf(false)
     private val transparencyState = mutableFloatStateOf(0f)
+    private val availableUpdateState = mutableStateOf<UpdateInfo?>(null)
+    private val checkingUpdateState = mutableStateOf(false)
+    private val updateFeedbackState = mutableStateOf<String?>(null)
     private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
 
     private var savedWidth = 0
@@ -193,6 +196,22 @@ class FloatingCalculatorService : Service(),
                 }
                 val minimized by minimizedState
                 val transparency by transparencyState
+                val availableUpdate by availableUpdateState
+                val checkingUpdate by checkingUpdateState
+                val updateFeedback by updateFeedbackState
+                val scope = rememberCoroutineScope()
+
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
+                        UpdateChecker.markAutoChecked(this@FloatingCalculatorService)
+                        when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                            is UpdateCheckResult.Available -> {
+                                availableUpdateState.value = res.info
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
                 val themeConfig by themeState
 
                 FloatingCalculatorContent(
@@ -232,6 +251,33 @@ class FloatingCalculatorService : Service(),
                     onMinimize = ::minimizeWindow,
                     onRestore = ::restoreWindow,
                     onClose = { stopSelf() },
+                    availableUpdate = availableUpdate,
+                    checkingUpdate = checkingUpdate,
+                    updateFeedback = updateFeedback,
+                    onCheckUpdate = {
+                        if (!checkingUpdateState.value) {
+                            scope.launch {
+                                checkingUpdateState.value = true
+                                updateFeedbackState.value = "Verificando atualizações..."
+                                when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                                    is UpdateCheckResult.Available -> {
+                                        availableUpdateState.value = res.info
+                                        updateFeedbackState.value = "Nova versão v${res.info.latestVersion} disponível!"
+                                    }
+                                    is UpdateCheckResult.UpToDate -> {
+                                        availableUpdateState.value = null
+                                        updateFeedbackState.value = "Você já está na versão mais recente (v${BuildConfig.VERSION_NAME})."
+                                    }
+                                    is UpdateCheckResult.Error -> {
+                                        updateFeedbackState.value = res.message
+                                    }
+                                }
+                                checkingUpdateState.value = false
+                            }
+                        }
+                    },
+                    onOpenUpdate = { info -> openUpdateTarget(info) },
+                    onDismissUpdate = { availableUpdateState.value = null },
                     onTransparencyChange = ::updateTransparency,
                     onThemeChange = ::updateTheme
                 )
@@ -342,6 +388,24 @@ class FloatingCalculatorService : Service(),
     private fun updateTheme(config: CalculatorThemeConfig) {
         themeState.value = config
         CalculatorThemeRepository.saveTheme(this, config)
+    }
+
+    private fun openUpdateTarget(info: UpdateInfo) {
+        val targetUrl = info.apkUrl?.takeIf { it.isNotBlank() } ?: info.releasePageUrl
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(targetUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                val fallbackIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(info.releasePageUrl)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(fallbackIntent)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun clampWindow() {

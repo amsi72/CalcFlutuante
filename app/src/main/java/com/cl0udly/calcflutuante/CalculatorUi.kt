@@ -144,6 +144,18 @@ fun FloatingCalculatorContent(
     onMinimize: () -> Unit,
     onRestore: () -> Unit,
     onClose: () -> Unit,
+    availableUpdate: UpdateInfo? = null,
+    checkingUpdate: Boolean = false,
+    updateFeedback: String? = null,
+    onCheckUpdate: () -> Unit = {},
+    onOpenUpdate: (UpdateInfo) -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
+    availableUpdate: UpdateInfo? = null,
+    checkingUpdate: Boolean = false,
+    updateFeedback: String? = null,
+    onCheckUpdate: () -> Unit = {},
+    onOpenUpdate: (UpdateInfo) -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
     onTransparencyChange: (Float) -> Unit,
     onThemeChange: (CalculatorThemeConfig) -> Unit
 ) {
@@ -177,6 +189,12 @@ fun FloatingCalculatorContent(
                 onResizeEdge = onResizeEdge,
                 onMinimize = onMinimize,
                 onClose = onClose,
+                availableUpdate = availableUpdate,
+                checkingUpdate = checkingUpdate,
+                updateFeedback = updateFeedback,
+                onCheckUpdate = onCheckUpdate,
+                onOpenUpdate = onOpenUpdate,
+                onDismissUpdate = onDismissUpdate,
                 onTransparencyChange = onTransparencyChange,
                 onThemeChange = onThemeChange
             )
@@ -291,6 +309,54 @@ private fun CalculatorPanel(
                     onClose = onClose
                 )
 
+                if (availableUpdate != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(themeConfig.keyOperator.copy(alpha = 0.22f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Atualização v${availableUpdate.latestVersion} disponível",
+                            color = bgText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(themeConfig.keyOperator)
+                                .clickable { onOpenUpdate(availableUpdate) }
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Atualizar",
+                                color = themeConfig.keyOperatorText,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onDismissUpdate() }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "✕",
+                                color = bgText.copy(alpha = 0.75f),
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
+
                 when (activeView) {
                     ActiveView.CALCULATOR -> {
                         CalculatorDisplay(
@@ -336,6 +402,11 @@ private fun CalculatorPanel(
                             textColor = bgText,
                             accentColor = themeConfig.keyOperator,
                             accentText = themeConfig.keyOperatorText,
+                            availableUpdate = availableUpdate,
+                            checkingUpdate = checkingUpdate,
+                            updateFeedback = updateFeedback,
+                            onCheckUpdate = onCheckUpdate,
+                            onOpenUpdate = onOpenUpdate,
                             onBack = { activeView = ActiveView.CALCULATOR },
                             modifier = Modifier
                                 .weight(1f)
@@ -371,6 +442,25 @@ private fun CalculatorPanel(
                             onClick = {
                                 menuExpanded = false
                                 activeView = ActiveView.COLORS
+                            }
+                        )
+                        HorizontalDivider(
+                            color = headerText.copy(alpha = 0.14f),
+                            thickness = 0.8.dp
+                        )
+                        HorizontalDivider(
+                            color = headerText.copy(alpha = 0.14f),
+                            thickness = 0.8.dp
+                        )
+                        DropdownMenuRow(
+                            label = "Atualizações",
+                            textColor = headerText,
+                            selected = false,
+                            accentColor = themeConfig.keyOperator,
+                            onClick = {
+                                menuExpanded = false
+                                activeView = ActiveView.ABOUT
+                                onCheckUpdate()
                             }
                         )
                         HorizontalDivider(
@@ -616,6 +706,11 @@ private fun AboutPanel(
     textColor: Color,
     accentColor: Color,
     accentText: Color,
+    availableUpdate: UpdateInfo? = null,
+    checkingUpdate: Boolean = false,
+    updateFeedback: String? = null,
+    onCheckUpdate: () -> Unit = {},
+    onOpenUpdate: (UpdateInfo) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -682,6 +777,56 @@ private fun AboutPanel(
                 lineHeight = 14.sp,
                 textAlign = TextAlign.Center
             )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(textColor.copy(alpha = 0.10f))
+                    .clickable(enabled = !checkingUpdate, onClick = onCheckUpdate)
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (checkingUpdate) "Verificando..." else "Verificar atualizações",
+                    color = textColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            if (updateFeedback != null) {
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = updateFeedback,
+                    color = if (availableUpdate != null) accentColor else textColor.copy(alpha = 0.78f),
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            if (availableUpdate != null) {
+                Spacer(modifier = Modifier.height(7.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(accentColor)
+                        .clickable { onOpenUpdate(availableUpdate) }
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Baixar v${availableUpdate.latestVersion}",
+                        color = accentText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
