@@ -228,6 +228,7 @@ class FloatingCalculatorService : Service(),
                     },
                     onDrag = ::moveBy,
                     onResize = ::resizeBy,
+                    onResizeEdge = ::resizeFromEdge,
                     onMinimize = ::minimizeWindow,
                     onRestore = ::restoreWindow,
                     onClose = { stopSelf() },
@@ -262,16 +263,44 @@ class FloatingCalculatorService : Service(),
     }
 
     private fun resizeBy(dx: Float, dy: Float) {
+        resizeFromEdge(dx = dx, dy = dy, fromLeft = false, fromTop = false)
+    }
+
+    private fun resizeFromEdge(
+        dx: Float,
+        dy: Float,
+        fromLeft: Boolean,
+        fromTop: Boolean
+    ) {
         val view = overlayView ?: return
         val minWidth = dp(165)
         val minHeight = dp(245)
-        val newWidth = (windowParams.width + dx.roundToInt())
-            .coerceIn(minWidth, max(minWidth, screenWidth()))
-        val newHeight = (windowParams.height + dy.roundToInt())
-            .coerceIn(minHeight, max(minHeight, screenHeight()))
-        if (newWidth == windowParams.width && newHeight == windowParams.height) return
+        val oldWidth = windowParams.width
+        val oldHeight = windowParams.height
+
+        val deltaW = if (fromLeft) -dx.roundToInt() else dx.roundToInt()
+        val deltaH = if (fromTop) -dy.roundToInt() else dy.roundToInt()
+
+        val newWidth = (oldWidth + deltaW).coerceIn(minWidth, max(minWidth, screenWidth()))
+        val newHeight = (oldHeight + deltaH).coerceIn(minHeight, max(minHeight, screenHeight()))
+
+        val appliedW = newWidth - oldWidth
+        val appliedH = newHeight - oldHeight
+
+        if (appliedW == 0 && appliedH == 0) return
+
         windowParams.width = newWidth
         windowParams.height = newHeight
+
+        if (fromLeft && appliedW != 0) {
+            windowParams.x = (windowParams.x - appliedW)
+                .coerceIn(0, max(0, screenWidth() - newWidth))
+        }
+        if (fromTop && appliedH != 0) {
+            windowParams.y = (windowParams.y - appliedH)
+                .coerceIn(0, max(0, screenHeight() - newHeight))
+        }
+
         clampWindow()
         windowManager.updateViewLayout(view, windowParams)
     }
