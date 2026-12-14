@@ -4,37 +4,30 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Corpo da calculadora flutuante -->
     <path
         android:fillColor="#23303D"
         android:strokeColor="#D9A441"
         android:strokeWidth="2"
         android:pathData="M34,26h40c3.3,0 6,2.7 6,6v44c0,3.3 -2.7,6 -6,6H34c-3.3,0 -6,-2.7 -6,-6V32C28,28.7 30.7,26 34,26z" />
-    <!-- Visor -->
     <path
         android:fillColor="#CBD4CC"
         android:pathData="M34,32h40v13H34z" />
-    <!-- Dígitos no visor -->
     <path
         android:strokeColor="#1B242B"
         android:strokeWidth="2"
         android:strokeLineCap="round"
         android:pathData="M56,36h6v5h-6z M66,36h4v5h-4z M48,38.5h4" />
-    <!-- Grade de teclas -->
     <path android:fillColor="#EAE8E1" android:pathData="M34,50h8v6h-8z" />
     <path android:fillColor="#EAE8E1" android:pathData="M45,50h8v6h-8z" />
     <path android:fillColor="#EAE8E1" android:pathData="M56,50h8v6h-8z" />
     <path android:fillColor="#4F6B7A" android:pathData="M67,50h7v6h-7z" />
-
     <path android:fillColor="#EAE8E1" android:pathData="M34,59h8v6h-8z" />
     <path android:fillColor="#EAE8E1" android:pathData="M45,59h8v6h-8z" />
     <path android:fillColor="#EAE8E1" android:pathData="M56,59h8v6h-8z" />
     <path android:fillColor="#4F6B7A" android:pathData="M67,59h7v6h-7z" />
-
     <path android:fillColor="#6E5A4F" android:pathData="M34,68h8v7h-8z" />
     <path android:fillColor="#EAE8E1" android:pathData="M45,68h8v7h-8z" />
     <path android:fillColor="#EAE8E1" android:pathData="M56,68h8v7h-8z" />
-    <!-- Tecla Igual dourada -->
     <path android:fillColor="#D9A441" android:pathData="M67,68h7v7h-7z" />
     <path
         android:strokeColor="#1B242B"
