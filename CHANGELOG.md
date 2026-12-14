@@ -1,9 +1,17 @@
-# Historico de Versoes - ClipFlutuante
+Histórico de Versões — CalcFlutuante
 
-## v1.0 - 2026-12-14
-- Versao inicial do aplicativo Android ClipFlutuante em Kotlin e Jetpack Compose.
-- Adicionado acionamento rapido pelo bloco Quick Settings Tile (`ClipboardTileService`) com suporte a Android 14+ (API 34+).
-- Adicionada janela flutuante arrastavel, redimensionavel, com ajuste de opacidade (35% a 100%) e 4 paletas de cores.
-- Adicionado gerenciador de area de transferencia com captura, copia com um toque, pin de fixacao no topo, edicao, inclusao manual, exclusao individual e limpeza de itens nao fixados.
-- Adicionada persistencia local dos itens, estado de fixacao, tamanho, opacidade e tema.
-- Adicionada verificacao e instalacao interna de atualizacoes na tela Sobre com historico sincronizado.
+v1.0.2
+- Atualização interna no aplicativo: download e instalação de novas versões realizados diretamente dentro do CalcFlutuante, com acompanhamento de progresso e acionamento automático do instalador Android, sem abrir o navegador.
+- Menu superior simplificado: remoção da opção duplicada "Atualizações" no menu de três pontos, mantendo acesso direto a "Cores" e "Sobre".
+- Suporte nativo para instalação de pacotes internos via FileProvider (`cache-path` `updates/`) e permissão `REQUEST_INSTALL_PACKAGES`.
+
+v1.0.1
+- Botão com ícone do GitHub na tela Sobre para acesso direto ao repositório oficial.
+- Botão de sugestões ou erro vinculado a calc@111072.xyz.
+- Histórico de alterações integrado na tela Sobre do aplicativo.
+
+v1.0
+- Lançamento inicial com janela flutuante redimensionável e minimizável em bolha.
+- Histórico contínuo de cálculos com reutilização de itens e cópia da sequência formatada.
+- Personalização completa de paletas e cores individuais de visor, fundo e teclas, além de controle de opacidade.
+- Verificação automática e manual de atualizações via GitHub Releases.
