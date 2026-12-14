@@ -77,6 +77,24 @@ class FloatingCalculatorService : Service(), LifecycleOwner, ViewModelStoreOwner
     private var isMinimized by mutableStateOf(false)
 
     companion object {
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
+        fun toggle(context: Context) {
+            val appCtx = context.applicationContext
+            val intent = Intent(appCtx, FloatingCalculatorService::class.java)
+            if (isRunning) {
+                appCtx.stopService(intent)
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    appCtx.startForegroundService(intent)
+                } else {
+                    appCtx.startService(intent)
+                }
+            }
+        }
+
         private const val CHANNEL_ID = "calc_flutuante_channel"
         private const val NOTIFICATION_ID = 1001
         private const val PREFS_NAME = "calc_flutuante_prefs"
@@ -93,6 +111,7 @@ class FloatingCalculatorService : Service(), LifecycleOwner, ViewModelStoreOwner
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -125,6 +144,7 @@ class FloatingCalculatorService : Service(), LifecycleOwner, ViewModelStoreOwner
     }
 
     override fun onDestroy() {
+        isRunning = false
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
