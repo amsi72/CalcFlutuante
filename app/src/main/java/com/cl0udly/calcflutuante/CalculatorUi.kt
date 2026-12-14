@@ -150,6 +150,8 @@ fun FloatingCalculatorContent(
     onCheckUpdate: () -> Unit = {},
     onOpenUpdate: (UpdateInfo) -> Unit = {},
     onDismissUpdate: () -> Unit = {},
+    onOpenGitHub: () -> Unit = {},
+    onReportFeedback: () -> Unit = {},
     onTransparencyChange: (Float) -> Unit,
     onThemeChange: (CalculatorThemeConfig) -> Unit
 ) {
@@ -189,6 +191,8 @@ fun FloatingCalculatorContent(
                 onCheckUpdate = onCheckUpdate,
                 onOpenUpdate = onOpenUpdate,
                 onDismissUpdate = onDismissUpdate,
+                onOpenGitHub = onOpenGitHub,
+                onReportFeedback = onReportFeedback,
                 onTransparencyChange = onTransparencyChange,
                 onThemeChange = onThemeChange
             )
@@ -220,12 +224,6 @@ private fun CalculatorPanel(
     },
     onMinimize: () -> Unit,
     onClose: () -> Unit,
-    availableUpdate: UpdateInfo? = null,
-    checkingUpdate: Boolean = false,
-    updateFeedback: String? = null,
-    onCheckUpdate: () -> Unit = {},
-    onOpenUpdate: (UpdateInfo) -> Unit = {},
-    onDismissUpdate: () -> Unit = {},
     onTransparencyChange: (Float) -> Unit,
     onThemeChange: (CalculatorThemeConfig) -> Unit
 ) {
@@ -407,6 +405,8 @@ private fun CalculatorPanel(
                             updateFeedback = updateFeedback,
                             onCheckUpdate = onCheckUpdate,
                             onOpenUpdate = onOpenUpdate,
+                            onOpenGitHub = onOpenGitHub,
+                            onReportFeedback = onReportFeedback,
                             onBack = { activeView = ActiveView.CALCULATOR },
                             modifier = Modifier
                                 .weight(1f)
@@ -711,6 +711,8 @@ private fun AboutPanel(
     updateFeedback: String? = null,
     onCheckUpdate: () -> Unit = {},
     onOpenUpdate: (UpdateInfo) -> Unit = {},
+    onOpenGitHub: () -> Unit = {},
+    onReportFeedback: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -826,6 +828,109 @@ private fun AboutPanel(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Botão com ícone do GitHub -> abre a página do aplicativo no GitHub
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(textColor.copy(alpha = 0.10f))
+                    .clickable(onClick = onOpenGitHub)
+                    .padding(start = 10.dp, top = 7.dp, end = 10.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                GitHubMarkIcon(
+                    tint = textColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "GitHub",
+                    color = textColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Botão com ícone para enviar sugestões ou reportar erro -> calc@111072.xyz
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(textColor.copy(alpha = 0.10f))
+                    .clickable(onClick = onReportFeedback)
+                    .padding(start = 10.dp, top = 7.dp, end = 10.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                FeedbackMailIcon(
+                    tint = textColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Sugestões ou erro",
+                    color = textColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Histórico de alterações da versão dentro do aplicativo
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(textColor.copy(alpha = 0.06f))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                Text(
+                    text = "Histórico de versões",
+                    color = textColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "v1.0.1",
+                    color = accentColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "• Botão com ícone do GitHub para abrir o repositório.
+• Botão de sugestões ou erro vinculado a calc@111072.xyz.
+• Histórico de alterações integrado na tela Sobre.",
+                    color = textColor.copy(alpha = 0.80f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = "v1.0",
+                    color = textColor.copy(alpha = 0.85f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "• Lançamento inicial com janela flutuante, histórico contínuo, personalização de cores e verificação de atualizações.",
+                    color = textColor.copy(alpha = 0.72f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
             }
         }
 
@@ -1428,5 +1533,71 @@ private fun CalculatorBubble(
                 fontWeight = FontWeight.Bold
             )
         }
+    }
+}
+
+@Composable
+private fun GitHubMarkIcon(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        drawCircle(
+            color = tint,
+            radius = minOf(w, h) * 0.44f,
+            center = Offset(w * 0.5f, h * 0.46f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.10f)
+        )
+        drawCircle(
+            color = tint,
+            radius = minOf(w, h) * 0.14f,
+            center = Offset(w * 0.5f, h * 0.46f)
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.5f, h * 0.60f),
+            end = Offset(w * 0.5f, h * 0.92f),
+            strokeWidth = w * 0.10f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun FeedbackMailIcon(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val top = h * 0.22f
+        val bottom = h * 0.78f
+        val left = w * 0.12f
+        val right = w * 0.88f
+        val strokeW = w * 0.10f
+
+        drawRect(
+            color = tint,
+            topLeft = Offset(left, top),
+            size = androidx.compose.ui.geometry.Size(right - left, bottom - top),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
+        )
+        drawLine(
+            color = tint,
+            start = Offset(left, top),
+            end = Offset(w * 0.5f, (top + bottom) * 0.54f),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(right, top),
+            end = Offset(w * 0.5f, (top + bottom) * 0.54f),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round
+        )
     }
 }

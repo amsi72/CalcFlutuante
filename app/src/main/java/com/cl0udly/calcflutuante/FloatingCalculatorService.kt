@@ -199,7 +199,6 @@ class FloatingCalculatorService : Service(),
                 val availableUpdate by availableUpdateState
                 val checkingUpdate by checkingUpdateState
                 val updateFeedback by updateFeedbackState
-                val scope = rememberCoroutineScope()
 
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
