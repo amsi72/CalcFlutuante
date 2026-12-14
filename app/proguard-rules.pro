@@ -1,4 +1,1 @@
--keep class com.cl0udly.calcflutuante.CalculatorTileService { *; }
--keep class com.cl0udly.calcflutuante.FloatingCalculatorService { *; }
--keep class com.cl0udly.calcflutuante.MainActivity { *; }
--keep class com.cl0udly.calcflutuante.PanelCloseActivity { *; }
+-keep class com.cl0udly.clipflutuante.** { *; }
