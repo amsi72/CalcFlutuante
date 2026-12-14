@@ -911,9 +911,19 @@ private fun AboutPanel(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "• Botão com ícone do GitHub para abrir o repositório.
-• Botão de sugestões ou erro vinculado a calc@111072.xyz.
-• Histórico de alterações integrado na tela Sobre.",
+                    text = "• Botão com ícone do GitHub para abrir o repositório.",
+                    color = textColor.copy(alpha = 0.80f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+                Text(
+                    text = "• Botão de sugestões ou erro vinculado a calc@111072.xyz.",
+                    color = textColor.copy(alpha = 0.80f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+                Text(
+                    text = "• Histórico de alterações integrado na tela Sobre.",
                     color = textColor.copy(alpha = 0.80f),
                     fontSize = 9.sp,
                     lineHeight = 13.sp
