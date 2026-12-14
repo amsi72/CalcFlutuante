@@ -1,337 +1,188 @@
 package com.cl0udly.calcflutuante
 
-import androidx.compose.runtime.Immutable
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 
-enum class Operator(val symbol: String) {
-    ADD("+"),
-    SUBTRACT("−"),
-    MULTIPLY("×"),
-    DIVIDE("÷")
-}
-
-@Immutable
-data class HistoryItem(
-    val expression: String,
-    val result: String
-)
-
-@Immutable
-data class CalcState(
-    val display: String = "0",
-    val expression: String = "",
-    val accumulator: BigDecimal? = null,
-    val pending: Operator? = null,
-    val replaceDisplay: Boolean = true,
-    val justEvaluated: Boolean = false,
-    val error: Boolean = false,
-    val history: List<HistoryItem> = emptyList()
-)
-
 object CalculatorEngine {
 
-    private val mathContext = MathContext(24, RoundingMode.HALF_UP)
-    private const val MAX_INPUT_DIGITS = 15
-    private const val MAX_HISTORY_ITEMS = 100
-
-    fun digit(state: CalcState, digit: Char): CalcState {
-        if (!digit.isDigit()) return state
-        if (state.error) {
-            return CalcState(
-                display = digit.toString(),
-                replaceDisplay = false,
-                history = state.history
-            )
-        }
-        val base = if (state.replaceDisplay) "0" else state.display
-        if (base.count { it.isDigit() } >= MAX_INPUT_DIGITS) return state
-        val next = when {
-            base == "0" -> digit.toString()
-            base == "-0" -> "-$digit"
-            else -> base + digit
-        }
-        return state.copy(
-            display = next,
-            replaceDisplay = false,
-            justEvaluated = false
-        )
-    }
-
-    fun decimal(state: CalcState): CalcState {
-        if (state.error) {
-            return CalcState(
-                display = "0.",
-                replaceDisplay = false,
-                history = state.history
-            )
-        }
-        if (state.replaceDisplay) {
-            return state.copy(display = "0.", replaceDisplay = false, justEvaluated = false)
-        }
-        if (state.display.contains('.')) return state
-        return state.copy(
-            display = state.display + ".",
-            replaceDisplay = false,
-            justEvaluated = false
-        )
-    }
-
-    fun operator(state: CalcState, operator: Operator): CalcState {
-        if (state.error) return state
-        val current = parse(state.display)
-        val formattedCurrent = format(current)
-        var accumulator = state.accumulator
-        var display = state.display
-        var updatedHistory = state.history
-
-        if (state.pending != null && !state.replaceDisplay) {
-            val left = accumulator ?: BigDecimal.ZERO
-            val result = calculate(left, current, state.pending)
-                ?: return errorState("Divisão por zero", state.history)
-            val formattedResult = format(result)
-            // Registra na fita horizontal apenas o operador e o número digitado (sem o total intermediário)
-            updatedHistory = appendToken(updatedHistory, "${state.pending.symbol} $formattedCurrent", formattedCurrent)
-            accumulator = result
-            display = formattedResult
-        } else if (state.pending == null || accumulator == null) {
-            // Início de nova sequência: registra o primeiro número digitado
-            updatedHistory = appendToken(updatedHistory, formattedCurrent, formattedCurrent)
-            accumulator = current
-            display = formattedCurrent
-        }
-
-        val safeAccumulator = accumulator ?: current
-        return state.copy(
-            display = display,
-            expression = "${format(safeAccumulator)} ${operator.symbol}",
-            accumulator = safeAccumulator,
-            pending = operator,
-            replaceDisplay = true,
-            justEvaluated = false,
-            history = updatedHistory
-        )
-    }
-
-    fun equals(state: CalcState): CalcState {
-        if (state.error) return state
-        val current = parse(state.display)
-        val formattedCurrent = format(current)
-        val operator = state.pending
-        if (operator == null) {
-            val nextHistory = if (state.history.isEmpty() && current.signum() != 0) {
-                appendToken(state.history, formattedCurrent, formattedCurrent)
-            } else {
-                state.history
-            }
-            return state.copy(
-                display = formattedCurrent,
-                expression = "$formattedCurrent =",
-                accumulator = current,
-                replaceDisplay = true,
-                justEvaluated = true,
-                history = nextHistory
-            )
-        }
-
-        val accumulator = state.accumulator ?: BigDecimal.ZERO
-        val result = calculate(accumulator, current, operator)
-            ?: return errorState("Divisão por zero", state.history)
-        val formattedResult = format(result)
-        val exprText = "${format(accumulator)} ${operator.symbol} $formattedCurrent"
-        // Registra o operador e o operando na fita de histórico e exibe o total no visor principal
-        val nextHistory = appendToken(
-            state.history,
-            "${operator.symbol} $formattedCurrent",
-            formattedCurrent
-        )
-        return state.copy(
-            display = formattedResult,
-            expression = "$exprText =",
-            accumulator = result,
-            pending = null,
-            replaceDisplay = true,
-            justEvaluated = true,
-            history = nextHistory
-        )
-    }
-
-    fun percent(state: CalcState): CalcState {
-        if (state.error) return state
-        val current = parse(state.display)
-        val accumulator = state.accumulator
-        val operator = state.pending
-        val result = if (
-            accumulator != null &&
-            operator != null &&
-            (operator == Operator.ADD || operator == Operator.SUBTRACT) &&
-            !state.replaceDisplay
-        ) {
-            accumulator.multiply(current, mathContext).divide(BigDecimal(100), mathContext)
-        } else {
-            current.divide(BigDecimal(100), mathContext)
-        }
-        val formatted = format(result)
-        return state.copy(
-            display = formatted,
-            expression = if (operator == null) "$formatted%" else state.expression,
-            replaceDisplay = operator == null,
-            justEvaluated = operator == null
-        )
-    }
-
-    fun toggleSign(state: CalcState): CalcState {
-        if (state.error) return CalcState(history = state.history)
-        val display = state.display
-        val toggled = when {
-            display.startsWith("-") -> display.removePrefix("-")
-            display == "0" || display == "0." -> display
-            else -> "-$display"
-        }
-        return state.copy(display = toggled, justEvaluated = false)
-    }
-
-    fun backspace(state: CalcState): CalcState {
-        if (state.error) return CalcState(history = state.history)
-        if (state.replaceDisplay) {
-            return state.copy(
-                display = "0",
-                expression = "",
-                replaceDisplay = true,
-                justEvaluated = false
-            )
-        }
-        val dropped = state.display.dropLast(1)
-        val next = when (dropped) {
-            "", "-", "-0" -> "0"
-            else -> dropped
-        }
-        return state.copy(display = next, justEvaluated = false)
-    }
-
-    /** Formata a sequência completa de números digitados com o somatório/total real ao final para copiar. */
-    fun formatCopyText(state: CalcState): String {
-        if (state.history.isEmpty()) return state.display
-        val current = parse(state.display)
-        val formattedCurrent = format(current)
-
-        val sequence = buildString {
-            state.history.forEachIndexed { index, item ->
-                if (index > 0) append(' ')
-                append(item.expression)
-            }
-            if (state.pending != null && !state.replaceDisplay) {
-                append(' ')
-                append(state.pending.symbol)
-                append(' ')
-                append(formattedCurrent)
-            }
-        }
-
-        val totalText = if (state.pending != null && !state.replaceDisplay) {
-            val left = state.accumulator ?: BigDecimal.ZERO
-            val computed = calculate(left, current, state.pending)
-            if (computed != null) format(computed) else "Erro"
-        } else if (state.pending != null && state.accumulator != null) {
-            format(state.accumulator)
-        } else {
-            state.display
-        }
-
-        return "$sequence = $totalText"
-    }
-
-    /** Limpa apenas o cálculo atual (C), mantendo o histórico até o fechamento ou apagamento geral. */
-    fun clear(state: CalcState): CalcState = CalcState(history = state.history)
-
-    /** Apaga completamente o histórico de números (apagamento geral). */
-    fun clearHistory(state: CalcState): CalcState = state.copy(history = emptyList())
-
-    /** Reutiliza um número selecionado no histórico diretamente no visor atual. */
-    fun applyHistoryResult(state: CalcState, resultValue: String): CalcState {
-        val parsed = parse(resultValue)
-        val formatted = format(parsed)
-        return if (state.pending != null && !state.error) {
-            state.copy(
-                display = formatted,
-                replaceDisplay = false,
-                justEvaluated = false
-            )
-        } else {
-            CalcState(
-                display = formatted,
-                accumulator = parsed,
-                replaceDisplay = true,
-                justEvaluated = true,
-                history = state.history
-            )
-        }
-    }
-
-    private fun appendToken(
-        current: List<HistoryItem>,
-        tokenText: String,
-        numericValue: String
-    ): List<HistoryItem> {
-        val trimmed = if (current.size >= MAX_HISTORY_ITEMS) {
-            current.drop(current.size - MAX_HISTORY_ITEMS + 1)
-        } else {
-            current
-        }
-        return trimmed + HistoryItem(expression = tokenText, result = numericValue)
-    }
-
-    private fun calculate(
-        left: BigDecimal,
-        right: BigDecimal,
-        operator: Operator
-    ): BigDecimal? = when (operator) {
-        Operator.ADD -> left.add(right, mathContext)
-        Operator.SUBTRACT -> left.subtract(right, mathContext)
-        Operator.MULTIPLY -> left.multiply(right, mathContext)
-        Operator.DIVIDE -> {
-            if (right.signum() == 0) null
-            else left.divide(right, mathContext)
-        }
-    }
-
-    private fun parse(display: String): BigDecimal {
-        val cleaned = when {
-            display.isBlank() -> "0"
-            display == "-" || display == "-." -> "0"
-            display.endsWith(".") -> display.dropLast(1)
-            else -> display
-        }.replace("−", "-")
+    fun evaluateSafe(rawExpression: String): String? {
+        val cleaned = rawExpression
+            .replace("×", "*")
+            .replace("÷", "/")
+            .replace("−", "-")
+            .replace(" ", "")
+            .trim()
+        if (cleaned.isEmpty()) return null
         return try {
-            BigDecimal(cleaned)
-        } catch (_: NumberFormatException) {
-            BigDecimal.ZERO
+            val tokens = tokenize(cleaned)
+            if (tokens.isEmpty()) return null
+            val rpn = toRpn(tokens)
+            val value = evalRpn(rpn)
+            formatNumber(value)
+        } catch (_: Exception) {
+            null
         }
     }
 
-    private fun format(value: BigDecimal): String {
-        val normalized = value
-            .round(MathContext(16, RoundingMode.HALF_UP))
-            .stripTrailingZeros()
-        val plain = if (normalized.scale() < 0) {
-            normalized.setScale(0).toPlainString()
-        } else {
-            normalized.toPlainString()
-        }
-        if (plain == "-0") return "0"
-        return if (plain.length > 18) {
-            normalized.toString().replace("E", "e")
-        } else {
-            plain
-        }
+    private sealed interface Token {
+        data class Number(val value: BigDecimal) : Token
+        data class Op(val symbol: String) : Token
+        data object LParen : Token
+        data object RParen : Token
     }
 
-    private fun errorState(message: String, history: List<HistoryItem>): CalcState = CalcState(
-        display = "Erro",
-        expression = message,
-        replaceDisplay = true,
-        error = true,
-        history = history
-    )
+    private fun tokenize(expr: String): List<Token> {
+        val tokens = mutableListOf<Token>()
+        var i = 0
+        while (i < expr.length) {
+            val c = expr[i]
+            when {
+                c.isDigit() || c == '.' -> {
+                    val start = i
+                    var dotCount = 0
+                    while (i < expr.length && (expr[i].isDigit() || expr[i] == '.')) {
+                        if (expr[i] == '.') dotCount++
+                        i++
+                    }
+                    if (dotCount > 1) throw IllegalArgumentException("Invalid number")
+                    val numStr = expr.substring(start, i)
+                    if (numStr == ".") throw IllegalArgumentException("Incomplete decimal")
+                    tokens.add(Token.Number(BigDecimal(numStr)))
+                }
+                c == '(' -> {
+                    tokens.add(Token.LParen)
+                    i++
+                }
+                c == ')' -> {
+                    tokens.add(Token.RParen)
+                    i++
+                }
+                c in charArrayOf('+', '-', '*', '/', '%') -> {
+                    val prevIsValue = tokens.lastOrNull() is Token.Number || tokens.lastOrNull() is Token.RParen
+                    if (c == '-' && !prevIsValue) {
+                        if (i + 1 < expr.length && (expr[i + 1].isDigit() || expr[i + 1] == '.')) {
+                            val start = i
+                            i++
+                            var dotCount = 0
+                            while (i < expr.length && (expr[i].isDigit() || expr[i] == '.')) {
+                                if (expr[i] == '.') dotCount++
+                                i++
+                            }
+                            if (dotCount > 1) throw IllegalArgumentException("Invalid number")
+                            val numStr = expr.substring(start, i)
+                            if (numStr == "-.") throw IllegalArgumentException("Incomplete decimal")
+                            tokens.add(Token.Number(BigDecimal(numStr)))
+                        } else {
+                            tokens.add(Token.Number(BigDecimal.ZERO))
+                            tokens.add(Token.Op("-"))
+                            i++
+                        }
+                    } else if (c == '+' && !prevIsValue) {
+                        i++
+                    } else {
+                        tokens.add(Token.Op(c.toString()))
+                        i++
+                    }
+                }
+                else -> throw IllegalArgumentException("Unexpected character: $c")
+            }
+        }
+        return tokens
+    }
+
+    private fun precedence(op: String): Int = when (op) {
+        "+", "-" -> 1
+        "*", "/", "%" -> 2
+        else -> 0
+    }
+
+    private fun toRpn(tokens: List<Token>): List<Token> {
+        val output = mutableListOf<Token>()
+        val stack = ArrayDeque<Token>()
+        for (token in tokens) {
+            when (token) {
+                is Token.Number -> output.add(token)
+                is Token.Op -> {
+                    while (stack.isNotEmpty()) {
+                        val top = stack.last()
+                        if (top is Token.Op && precedence(top.symbol) >= precedence(token.symbol)) {
+                            output.add(stack.removeLast())
+                        } else {
+                            break
+                        }
+                    }
+                    stack.addLast(token)
+                }
+                is Token.LParen -> stack.addLast(token)
+                is Token.RParen -> {
+                    var foundLParen = false
+                    while (stack.isNotEmpty()) {
+                        val popped = stack.removeLast()
+                        if (popped is Token.LParen) {
+                            foundLParen = true
+                            break
+                        }
+                        output.add(popped)
+                    }
+                    if (!foundLParen) throw IllegalArgumentException("Mismatched parentheses")
+                }
+            }
+        }
+        while (stack.isNotEmpty()) {
+            val popped = stack.removeLast()
+            if (popped is Token.LParen || popped is Token.RParen) {
+                throw IllegalArgumentException("Unclosed parentheses")
+            }
+            output.add(popped)
+        }
+        return output
+    }
+
+    private fun evalRpn(rpn: List<Token>): BigDecimal {
+        val stack = ArrayDeque<BigDecimal>()
+        val mc = MathContext(15, RoundingMode.HALF_UP)
+        for (token in rpn) {
+            when (token) {
+                is Token.Number -> stack.addLast(token.value)
+                is Token.Op -> {
+                    if (stack.size < 2) throw IllegalArgumentException("Insufficient operands")
+                    val b = stack.removeLast()
+                    val a = stack.removeLast()
+                    val res = when (token.symbol) {
+                        "+" -> a.add(b, mc)
+                        "-" -> a.subtract(b, mc)
+                        "*" -> a.multiply(b, mc)
+                        "/" -> {
+                            if (b.compareTo(BigDecimal.ZERO) == 0) {
+                                throw ArithmeticException("Division by zero")
+                            }
+                            a.divide(b, 10, RoundingMode.HALF_UP)
+                        }
+                        "%" -> {
+                            if (b.compareTo(BigDecimal.ZERO) == 0) {
+                                throw ArithmeticException("Modulo by zero")
+                            }
+                            a.remainder(b, mc)
+                        }
+                        else -> throw IllegalArgumentException("Unknown operator")
+                    }
+                    stack.addLast(res)
+                }
+                else -> Unit
+            }
+        }
+        if (stack.size != 1) throw IllegalArgumentException("Invalid expression")
+        return stack.last()
+    }
+
+    private fun formatNumber(value: BigDecimal): String {
+        val stripped = value.stripTrailingZeros()
+        val normalized = if (stripped.scale() < 0) {
+            BigDecimal(stripped.toPlainString())
+        } else {
+            stripped
+        }
+        return normalized.toPlainString()
+    }
 }

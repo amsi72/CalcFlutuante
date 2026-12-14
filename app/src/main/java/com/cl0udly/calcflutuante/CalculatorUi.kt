@@ -44,6 +44,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -135,6 +136,48 @@ val PresetCalcThemes = listOf(
 private val CloseButtonRed = Color(0xFFE53935)
 private val CloseButtonRedContainer = Color(0x33E53935)
 
+private val AppDarkColorScheme = darkColorScheme(
+    primary = Color(0xFFD9A441),
+    secondary = Color(0xFF64B5F6),
+    background = Color(0xFF12141A),
+    surface = Color(0xFF1A1D24)
+)
+
+@Composable
+fun CalcFlutuanteTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = AppDarkColorScheme,
+        content = content
+    )
+}
+
+@Composable
+fun FloatingCalculatorContent(
+    versionName: String,
+    initialTheme: CalcTheme = PresetCalcThemes[1],
+    initialOpacity: Float = 0.96f,
+    onThemeChanged: (CalcTheme) -> Unit = {},
+    onOpacityChanged: (Float) -> Unit = {},
+    onDragWindow: (dx: Float, dy: Float) -> Unit,
+    onResizeWindow: (dw: Float, dh: Float) -> Unit,
+    onMinimize: () -> Unit,
+    onClose: () -> Unit,
+    onCheckAndInstallUpdate: (suspend (onProgress: (String) -> Unit) -> String)? = null
+) {
+    FloatingCalculatorWindow(
+        versionName = versionName,
+        initialTheme = initialTheme,
+        initialOpacity = initialOpacity,
+        onThemeChanged = onThemeChanged,
+        onOpacityChanged = onOpacityChanged,
+        onDragWindow = onDragWindow,
+        onResizeWindow = onResizeWindow,
+        onMinimize = onMinimize,
+        onClose = onClose,
+        onCheckAndInstallUpdate = onCheckAndInstallUpdate
+    )
+}
+
 @Composable
 fun FloatingCalculatorWindow(
     versionName: String,
@@ -174,7 +217,7 @@ fun FloatingCalculatorWindow(
         } else {
             expression += token
         }
-        val preview = CalculatorEngine.evaluateSafe(expression)
+        val preview: String? = CalculatorEngine.evaluateSafe(expression)
         if (preview != null) {
             resultText = preview
         }
@@ -210,7 +253,7 @@ fun FloatingCalculatorWindow(
 
     fun handleEquals() {
         if (expression.isBlank()) return
-        val evaluated = CalculatorEngine.evaluateSafe(expression) ?: "Erro"
+        val evaluated: String = CalculatorEngine.evaluateSafe(expression) ?: "Erro"
         historyLines = historyLines + "$expression = $evaluated"
         resultText = evaluated
         justEvaluated = true
