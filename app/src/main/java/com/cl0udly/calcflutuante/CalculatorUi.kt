@@ -593,7 +593,7 @@ private fun CalculatorHeader(
 
                 WindowControl(
                     label = "✕",
-                    tint = headerText,
+                    tint = Color(0xFFE53935),
                     description = "Fechar calculadora",
                     size = controlSize,
                     fontSize = controlFont,
@@ -905,8 +905,27 @@ private fun AboutPanel(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "v1.0.2",
+                    text = "v1.0.3",
                     color = accentColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "• Novo ícone do aplicativo com visual de calculadora orbital.",
+                    color = textColor.copy(alpha = 0.80f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+                Text(
+                    text = "• Botão de fechar (✕) destacado em vermelho na barra superior.",
+                    color = textColor.copy(alpha = 0.80f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = "v1.0.2",
+                    color = textColor.copy(alpha = 0.85f),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold
                 )

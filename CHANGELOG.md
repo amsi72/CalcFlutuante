@@ -1,5 +1,9 @@
 Histórico de Versões — CalcFlutuante
 
+v1.0.3
+- Novo ícone do aplicativo baseado na arte de calculadora com anéis orbitais (ícones adaptativos e legados em todas as densidades).
+- Botão de fechar (✕) na barra superior da janela flutuante destacado em vermelho, mantendo posição e comportamento originais.
+
 v1.0.2
 - Atualização interna no aplicativo: download e instalação de novas versões realizados diretamente dentro do CalcFlutuante, com acompanhamento de progresso e acionamento automático do instalador Android, sem abrir o navegador.
 - Menu superior simplificado: remoção da opção duplicada "Atualizações" no menu de três pontos, mantendo acesso direto a "Cores" e "Sobre".
