@@ -225,6 +225,14 @@ private fun CalculatorPanel(
     },
     onMinimize: () -> Unit,
     onClose: () -> Unit,
+    availableUpdate: UpdateInfo? = null,
+    checkingUpdate: Boolean = false,
+    updateFeedback: String? = null,
+    onCheckUpdate: () -> Unit = {},
+    onOpenUpdate: (UpdateInfo) -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
+    onOpenGitHub: () -> Unit = {},
+    onReportFeedback: () -> Unit = {},
     onTransparencyChange: (Float) -> Unit,
     onThemeChange: (CalculatorThemeConfig) -> Unit
 ) {
