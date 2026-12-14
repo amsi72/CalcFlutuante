@@ -1,10 +1,17 @@
 package com.cl0udly.calcflutuante
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -21,6 +28,12 @@ sealed interface UpdateCheckResult {
     data object UpToDate : UpdateCheckResult
     data class Available(val info: UpdateInfo) : UpdateCheckResult
     data class Error(val message: String) : UpdateCheckResult
+}
+
+sealed interface ApkInstallResult {
+    data object Started : ApkInstallResult
+    data object PermissionRequired : ApkInstallResult
+    data class Error(val message: String) : ApkInstallResult
 }
 
 object UpdateChecker {
@@ -85,7 +98,128 @@ object UpdateChecker {
                 )
             )
         } catch (_: Exception) {
-            UpdateCheckResult.Error("Sem conexão ou falha ao consultar o GitHub.")
+            UpdateCheckResult.Error("Sem conexão ou falha ao verificar atualizações.")
+        }
+    }
+
+    suspend fun downloadApk(
+        context: Context,
+        info: UpdateInfo,
+        onProgress: (Int) -> Unit
+    ): Result<File> = withContext(Dispatchers.IO) {
+        val downloadUrl = info.apkUrl?.takeIf { it.isNotBlank() }
+            ?: return@withContext Result.failure(IllegalStateException("APK indisponível na release."))
+
+        var connection: HttpURLConnection? = null
+        try {
+            var currentUrl = downloadUrl
+            var redirects = 0
+            while (redirects < 5) {
+                val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    instanceFollowRedirects = false
+                    connectTimeout = 12000
+                    readTimeout = 20000
+                    setRequestProperty("Accept", "application/octet-stream")
+                    setRequestProperty("User-Agent", "CalcFlutuante-Android")
+                }
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val location = conn.getHeaderField("Location")
+                    conn.disconnect()
+                    if (location.isNullOrBlank()) {
+                        return@withContext Result.failure(IllegalStateException("Redirecionamento inválido."))
+                    }
+                    currentUrl = location
+                    redirects++
+                } else {
+                    connection = conn
+                    break
+                }
+            }
+
+            val activeConn = connection
+                ?: return@withContext Result.failure(IllegalStateException("Falha ao conectar ao servidor."))
+
+            if (activeConn.responseCode !in 200..299) {
+                return@withContext Result.failure(
+                    IllegalStateException("Erro HTTP ${activeConn.responseCode} ao baixar APK.")
+                )
+            }
+
+            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            updatesDir.listFiles()?.forEach { it.delete() }
+            val apkFile = File(updatesDir, "CalcFlutuante-v${info.latestVersion}.apk")
+
+            val totalBytes = activeConn.contentLengthLong
+            var downloadedBytes = 0L
+            var lastReported = -1
+
+            activeConn.inputStream.use { input ->
+                FileOutputStream(apkFile).use { output ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        output.write(buffer, 0, read)
+                        downloadedBytes += read
+                        if (totalBytes > 0L) {
+                            val pct = ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                            if (pct != lastReported) {
+                                lastReported = pct
+                                withContext(Dispatchers.Main) { onProgress(pct) }
+                            }
+                        }
+                    }
+                    output.flush()
+                }
+            }
+
+            if (!apkFile.exists() || apkFile.length() == 0L) {
+                return@withContext Result.failure(IllegalStateException("Arquivo APK vazio."))
+            }
+
+            Result.success(apkFile)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    fun installApk(context: Context, apkFile: File): ApkInstallResult {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            return try {
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(permIntent)
+                ApkInstallResult.PermissionRequired
+            } catch (_: Exception) {
+                ApkInstallResult.Error("Habilite a instalação de fontes desconhecidas nas configurações.")
+            }
+        }
+
+        return try {
+            val contentUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(installIntent)
+            ApkInstallResult.Started
+        } catch (_: Exception) {
+            ApkInstallResult.Error("Não foi possível abrir o instalador do pacote.")
         }
     }
 

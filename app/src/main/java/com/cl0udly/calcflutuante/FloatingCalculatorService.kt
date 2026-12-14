@@ -13,14 +13,17 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.view.Gravity
 import android.view.WindowManager
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +69,8 @@ class FloatingCalculatorService : Service(),
     private val transparencyState = mutableFloatStateOf(0f)
     private val availableUpdateState = mutableStateOf<UpdateInfo?>(null)
     private val checkingUpdateState = mutableStateOf(false)
+    private val downloadingUpdateState = mutableStateOf(false)
+    private val downloadProgressState = mutableIntStateOf(0)
     private val updateFeedbackState = mutableStateOf<String?>(null)
     private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
 
@@ -172,8 +177,6 @@ class FloatingCalculatorService : Service(),
             gravity = Gravity.TOP or Gravity.START
             x = max(0, screenWidth - width - dp(12))
             y = max(dp(40), (screenHeight - height) / 3)
-            // Mantém alpha = 1f no WindowManager para que o Android 12+ nunca bloqueie toques na janela flutuante;
-            // a transparência visual é aplicada internamente no Compose.
             alpha = 1f
             title = "CalcFlutuante"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -198,9 +201,11 @@ class FloatingCalculatorService : Service(),
                 val transparency by transparencyState
                 val availableUpdate by availableUpdateState
                 val checkingUpdate by checkingUpdateState
+                val downloadingUpdate by downloadingUpdateState
+                val downloadProgress by downloadProgressState
                 val updateFeedback by updateFeedbackState
 
-                androidx.compose.runtime.LaunchedEffect(Unit) {
+                LaunchedEffect(Unit) {
                     if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
                         UpdateChecker.markAutoChecked(this@FloatingCalculatorService)
                         when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
@@ -252,9 +257,11 @@ class FloatingCalculatorService : Service(),
                     onClose = { stopSelf() },
                     availableUpdate = availableUpdate,
                     checkingUpdate = checkingUpdate,
+                    downloadingUpdate = downloadingUpdate,
+                    downloadProgress = downloadProgress,
                     updateFeedback = updateFeedback,
                     onCheckUpdate = {
-                        if (!checkingUpdateState.value) {
+                        if (!checkingUpdateState.value && !downloadingUpdateState.value) {
                             scope.launch {
                                 checkingUpdateState.value = true
                                 updateFeedbackState.value = "Verificando atualizações..."
@@ -275,7 +282,39 @@ class FloatingCalculatorService : Service(),
                             }
                         }
                     },
-                    onOpenUpdate = { info -> openUpdateTarget(info) },
+                    onInstallUpdate = { info ->
+                        if (!downloadingUpdateState.value) {
+                            scope.launch {
+                                downloadingUpdateState.value = true
+                                downloadProgressState.intValue = 0
+                                updateFeedbackState.value = "Baixando v${info.latestVersion}..."
+                                val downloadResult = UpdateChecker.downloadApk(
+                                    context = this@FloatingCalculatorService,
+                                    info = info,
+                                    onProgress = { pct -> downloadProgressState.intValue = pct }
+                                )
+                                downloadingUpdateState.value = false
+                                downloadResult.fold(
+                                    onSuccess = { apkFile ->
+                                        when (val installRes = UpdateChecker.installApk(this@FloatingCalculatorService, apkFile)) {
+                                            is ApkInstallResult.Started -> {
+                                                updateFeedbackState.value = "Instalador iniciado para v${info.latestVersion}."
+                                            }
+                                            is ApkInstallResult.PermissionRequired -> {
+                                                updateFeedbackState.value = "Permita instalar apps desconhecidos e toque em Atualizar novamente."
+                                            }
+                                            is ApkInstallResult.Error -> {
+                                                updateFeedbackState.value = installRes.message
+                                            }
+                                        }
+                                    },
+                                    onFailure = { err ->
+                                        updateFeedbackState.value = err.message ?: "Falha ao baixar atualização."
+                                    }
+                                )
+                            }
+                        }
+                    },
                     onDismissUpdate = { availableUpdateState.value = null },
                     onOpenGitHub = { openGitHubRepo() },
                     onReportFeedback = { openFeedbackEmail() },
@@ -391,28 +430,10 @@ class FloatingCalculatorService : Service(),
         CalculatorThemeRepository.saveTheme(this, config)
     }
 
-    private fun openUpdateTarget(info: UpdateInfo) {
-        val targetUrl = info.apkUrl?.takeIf { it.isNotBlank() } ?: info.releasePageUrl
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(targetUrl)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(intent)
-        } catch (_: Exception) {
-            try {
-                val fallbackIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(info.releasePageUrl)).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                startActivity(fallbackIntent)
-            } catch (_: Exception) {
-            }
-        }
-    }
-
     private fun openGitHubRepo() {
         val repoUrl = "https://github.com/amsi72/CalcFlutuante"
         try {
-            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(repoUrl)).apply {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)
@@ -422,8 +443,8 @@ class FloatingCalculatorService : Service(),
 
     private fun openFeedbackEmail() {
         val subject = "CalcFlutuante v${BuildConfig.VERSION_NAME} - Sugestão / Erro"
-        val mailtoUri = android.net.Uri.parse(
-            "mailto:calc@111072.xyz?subject=${android.net.Uri.encode(subject)}"
+        val mailtoUri = Uri.parse(
+            "mailto:calc@111072.xyz?subject=${Uri.encode(subject)}"
         )
         try {
             val sendToIntent = Intent(Intent.ACTION_SENDTO, mailtoUri).apply {

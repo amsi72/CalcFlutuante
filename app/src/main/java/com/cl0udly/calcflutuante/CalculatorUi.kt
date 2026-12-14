@@ -15,19 +15,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,9 +146,11 @@ fun FloatingCalculatorContent(
     onClose: () -> Unit,
     availableUpdate: UpdateInfo? = null,
     checkingUpdate: Boolean = false,
+    downloadingUpdate: Boolean = false,
+    downloadProgress: Int = 0,
     updateFeedback: String? = null,
     onCheckUpdate: () -> Unit = {},
-    onOpenUpdate: (UpdateInfo) -> Unit = {},
+    onInstallUpdate: (UpdateInfo) -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     onOpenGitHub: () -> Unit = {},
     onReportFeedback: () -> Unit = {},
@@ -188,9 +189,11 @@ fun FloatingCalculatorContent(
                 onClose = onClose,
                 availableUpdate = availableUpdate,
                 checkingUpdate = checkingUpdate,
+                downloadingUpdate = downloadingUpdate,
+                downloadProgress = downloadProgress,
                 updateFeedback = updateFeedback,
                 onCheckUpdate = onCheckUpdate,
-                onOpenUpdate = onOpenUpdate,
+                onInstallUpdate = onInstallUpdate,
                 onDismissUpdate = onDismissUpdate,
                 onOpenGitHub = onOpenGitHub,
                 onReportFeedback = onReportFeedback,
@@ -227,9 +230,11 @@ private fun CalculatorPanel(
     onClose: () -> Unit,
     availableUpdate: UpdateInfo? = null,
     checkingUpdate: Boolean = false,
+    downloadingUpdate: Boolean = false,
+    downloadProgress: Int = 0,
     updateFeedback: String? = null,
     onCheckUpdate: () -> Unit = {},
-    onOpenUpdate: (UpdateInfo) -> Unit = {},
+    onInstallUpdate: (UpdateInfo) -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     onOpenGitHub: () -> Unit = {},
     onReportFeedback: () -> Unit = {},
@@ -241,7 +246,6 @@ private fun CalculatorPanel(
     val headerText = CalculatorThemeRepository.contrastTextFor(themeConfig.header)
     val bgText = CalculatorThemeRepository.contrastTextFor(themeConfig.background)
     val surfaceAlpha = (1f - transparency).coerceIn(0.15f, 1f)
-    // Mantém a barra superior e os textos ligeiramente mais nítidos mesmo em transparência alta
     val headerAlpha = (surfaceAlpha + 0.14f).coerceIn(0.28f, 1f)
     val effectiveTheme = remember(themeConfig, surfaceAlpha, headerAlpha) {
         themeConfig.copy(
@@ -325,7 +329,11 @@ private fun CalculatorPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Atualização v${availableUpdate.latestVersion} disponível",
+                            text = if (downloadingUpdate) {
+                                "Baixando v${availableUpdate.latestVersion} ($downloadProgress%)"
+                            } else {
+                                "Atualização v${availableUpdate.latestVersion} disponível"
+                            },
                             color = bgText,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -333,33 +341,35 @@ private fun CalculatorPanel(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(themeConfig.keyOperator)
-                                .clickable { onOpenUpdate(availableUpdate) }
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Atualizar",
-                                color = themeConfig.keyOperatorText,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onDismissUpdate() }
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "✕",
-                                color = bgText.copy(alpha = 0.75f),
-                                fontSize = 10.sp
-                            )
+                        if (!downloadingUpdate) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(themeConfig.keyOperator)
+                                    .clickable { onInstallUpdate(availableUpdate) }
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Instalar",
+                                    color = themeConfig.keyOperatorText,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onDismissUpdate() }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "✕",
+                                    color = bgText.copy(alpha = 0.75f),
+                                    fontSize = 10.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -411,9 +421,11 @@ private fun CalculatorPanel(
                             accentText = themeConfig.keyOperatorText,
                             availableUpdate = availableUpdate,
                             checkingUpdate = checkingUpdate,
+                            downloadingUpdate = downloadingUpdate,
+                            downloadProgress = downloadProgress,
                             updateFeedback = updateFeedback,
                             onCheckUpdate = onCheckUpdate,
-                            onOpenUpdate = onOpenUpdate,
+                            onInstallUpdate = onInstallUpdate,
                             onOpenGitHub = onOpenGitHub,
                             onReportFeedback = onReportFeedback,
                             onBack = { activeView = ActiveView.CALCULATOR },
@@ -425,7 +437,6 @@ private fun CalculatorPanel(
                 }
             }
 
-            // Menu suspenso de 3 pontos alinhado à esquerda (afastado de minimizar/fechar)
             if (menuExpanded) {
                 Box(
                     modifier = Modifier
@@ -436,7 +447,7 @@ private fun CalculatorPanel(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(top = 34.dp, start = 8.dp)
-                        .width(142.dp),
+                        .width(132.dp),
                     color = themeConfig.header,
                     shape = RoundedCornerShape(12.dp),
                     shadowElevation = 6.dp,
@@ -457,25 +468,6 @@ private fun CalculatorPanel(
                             color = headerText.copy(alpha = 0.14f),
                             thickness = 0.8.dp
                         )
-                        HorizontalDivider(
-                            color = headerText.copy(alpha = 0.14f),
-                            thickness = 0.8.dp
-                        )
-                        DropdownMenuRow(
-                            label = "Atualizações",
-                            textColor = headerText,
-                            selected = false,
-                            accentColor = themeConfig.keyOperator,
-                            onClick = {
-                                menuExpanded = false
-                                activeView = ActiveView.ABOUT
-                                onCheckUpdate()
-                            }
-                        )
-                        HorizontalDivider(
-                            color = headerText.copy(alpha = 0.14f),
-                            thickness = 0.8.dp
-                        )
                         DropdownMenuRow(
                             label = "Sobre",
                             textColor = headerText,
@@ -490,7 +482,6 @@ private fun CalculatorPanel(
                 }
             }
 
-            // Leve negrito/destaque na extremidade direita sem sobrepor o botão '='
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -562,7 +553,6 @@ private fun CalculatorHeader(
                 .height(barHeight)
                 .padding(horizontal = if (compact) 2.dp else 4.dp)
         ) {
-            // Menu de 3 pontos na esquerda, afastado de minimizar/fechar
             Box(
                 modifier = Modifier.align(Alignment.CenterStart)
             ) {
@@ -576,7 +566,6 @@ private fun CalculatorHeader(
                 )
             }
 
-            // Controle deslizante discreto (bolinha) centralizado na barra superior
             Box(
                 modifier = Modifier.align(Alignment.Center)
             ) {
@@ -589,7 +578,6 @@ private fun CalculatorHeader(
                 )
             }
 
-            // Controles de janela na direita
             Row(
                 modifier = Modifier.align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically
@@ -717,9 +705,11 @@ private fun AboutPanel(
     accentText: Color,
     availableUpdate: UpdateInfo? = null,
     checkingUpdate: Boolean = false,
+    downloadingUpdate: Boolean = false,
+    downloadProgress: Int = 0,
     updateFeedback: String? = null,
     onCheckUpdate: () -> Unit = {},
-    onOpenUpdate: (UpdateInfo) -> Unit = {},
+    onInstallUpdate: (UpdateInfo) -> Unit = {},
     onOpenGitHub: () -> Unit = {},
     onReportFeedback: () -> Unit = {},
     onBack: () -> Unit,
@@ -796,7 +786,7 @@ private fun AboutPanel(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(9.dp))
                     .background(textColor.copy(alpha = 0.10f))
-                    .clickable(enabled = !checkingUpdate, onClick = onCheckUpdate)
+                    .clickable(enabled = !checkingUpdate && !downloadingUpdate, onClick = onCheckUpdate)
                     .padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -826,12 +816,16 @@ private fun AboutPanel(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(9.dp))
                         .background(accentColor)
-                        .clickable { onOpenUpdate(availableUpdate) }
+                        .clickable(enabled = !downloadingUpdate) { onInstallUpdate(availableUpdate) }
                         .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Baixar v${availableUpdate.latestVersion}",
+                        text = if (downloadingUpdate) {
+                            "Baixando v${availableUpdate.latestVersion} ($downloadProgress%)..."
+                        } else {
+                            "Atualizar agora (v${availableUpdate.latestVersion})"
+                        },
                         color = accentText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -841,7 +835,6 @@ private fun AboutPanel(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Botão com ícone do GitHub -> abre a página do aplicativo no GitHub
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -869,7 +862,6 @@ private fun AboutPanel(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Botão com ícone para enviar sugestões ou reportar erro -> calc@111072.xyz
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -897,7 +889,6 @@ private fun AboutPanel(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Histórico de alterações da versão dentro do aplicativo
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -914,8 +905,27 @@ private fun AboutPanel(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "v1.0.1",
+                    text = "v1.0.2",
                     color = accentColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "• Download e instalação de atualizações realizados internamente pelo aplicativo.",
+                    color = textColor.copy(alpha = 0.80f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+                Text(
+                    text = "• Menu superior simplificado com acesso direto a Cores e Sobre.",
+                    color = textColor.copy(alpha = 0.80f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = "v1.0.1",
+                    color = textColor.copy(alpha = 0.85f),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -1231,7 +1241,6 @@ private fun CalculatorDisplay(
         val historyFont = if (compactDisplay) 9.sp else 11.sp
         val exprFont = if (compactDisplay) 9.sp else 11.sp
         val badgeFont = if (compactDisplay) 7.5.sp else 8.5.sp
-        // Reserva ~40% da altura do display para a sequência (até ~2 linhas visíveis no modo reduzido)
         val maxHistoryHeight = (maxHeight * 0.42f).coerceAtLeast(if (compactDisplay) 16.dp else 22.dp)
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -1264,8 +1273,6 @@ private fun CalculatorDisplay(
 
                     Spacer(modifier = Modifier.width(if (compactDisplay) 4.dp else 6.dp))
 
-                    // Quebra de linha automática ao preencher a largura do display;
-                    // rola verticalmente apenas quando ultrapassar o limite máximo de linhas
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -1305,7 +1312,6 @@ private fun CalculatorDisplay(
                 )
             }
 
-            // Expressão ativa + botão copiar
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = state.expression.ifBlank { " " },
@@ -1339,7 +1345,6 @@ private fun CalculatorDisplay(
                 }
             }
 
-            // Número principal / total: escala proporcionalmente e mantém altura mínima garantida para exibir o resultado de '='
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
