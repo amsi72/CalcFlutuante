@@ -190,137 +190,139 @@ class FloatingCalculatorService : Service(),
             setViewTreeViewModelStoreOwner(this@FloatingCalculatorService)
             setViewTreeSavedStateRegistryOwner(this@FloatingCalculatorService)
             setContent {
-                val service = this@FloatingCalculatorService
-                var calcState by remember { mutableStateOf(CalcState()) }
-                var copied by remember { mutableStateOf(false) }
-                val scope = rememberCoroutineScope()
-                val clipboard = remember {
-                    service.getSystemService(ClipboardManager::class.java)
-                }
-                val minimized by minimizedState
-                val transparency by transparencyState
-                val availableUpdate by availableUpdateState
-                val checkingUpdate by checkingUpdateState
-                val downloadingUpdate by downloadingUpdateState
-                val downloadProgress by downloadProgressState
-                val updateFeedback by updateFeedbackState
+                CalcFlutuanteTheme {
+                    val service = this@FloatingCalculatorService
+                    var calcState by remember { mutableStateOf(CalcState()) }
+                    var copied by remember { mutableStateOf(false) }
+                    val scope = rememberCoroutineScope()
+                    val clipboard = remember {
+                        service.getSystemService(ClipboardManager::class.java)
+                    }
+                    val minimized by minimizedState
+                    val transparency by transparencyState
+                    val availableUpdate by availableUpdateState
+                    val checkingUpdate by checkingUpdateState
+                    val downloadingUpdate by downloadingUpdateState
+                    val downloadProgress by downloadProgressState
+                    val updateFeedback by updateFeedbackState
 
-                LaunchedEffect(Unit) {
-                    if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
-                        UpdateChecker.markAutoChecked(this@FloatingCalculatorService)
-                        when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
-                            is UpdateCheckResult.Available -> {
-                                availableUpdateState.value = res.info
+                    LaunchedEffect(Unit) {
+                        if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
+                            UpdateChecker.markAutoChecked(this@FloatingCalculatorService)
+                            when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                                is UpdateCheckResult.Available -> {
+                                    availableUpdateState.value = res.info
+                                }
+                                else -> Unit
                             }
-                            else -> Unit
                         }
                     }
-                }
-                val themeConfig by themeState
+                    val themeConfig by themeState
 
-                FloatingCalculatorContent(
-                    state = calcState,
-                    themeConfig = themeConfig,
-                    transparency = transparency,
-                    minimized = minimized,
-                    copied = copied,
-                    onDigit = { calcState = CalculatorEngine.digit(calcState, it) },
-                    onDecimal = { calcState = CalculatorEngine.decimal(calcState) },
-                    onOperator = { calcState = CalculatorEngine.operator(calcState, it) },
-                    onEquals = { calcState = CalculatorEngine.equals(calcState) },
-                    onPercent = { calcState = CalculatorEngine.percent(calcState) },
-                    onToggleSign = { calcState = CalculatorEngine.toggleSign(calcState) },
-                    onClear = { calcState = CalculatorEngine.clear(calcState) },
-                    onClearHistory = { calcState = CalculatorEngine.clearHistory(calcState) },
-                    onSelectHistoryItem = { item ->
-                        calcState = CalculatorEngine.applyHistoryResult(calcState, item.result)
-                    },
-                    onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
-                    onCopy = {
-                        if (!calcState.error) {
-                            val textToCopy = CalculatorEngine.formatCopyText(calcState)
-                            clipboard?.setPrimaryClip(
-                                ClipData.newPlainText("CalcFlutuante", textToCopy)
-                            )
-                            copied = true
-                            scope.launch {
-                                delay(1300)
-                                copied = false
-                            }
-                        }
-                    },
-                    onDrag = ::moveBy,
-                    onResize = ::resizeBy,
-                    onResizeEdge = ::resizeFromEdge,
-                    onMinimize = ::minimizeWindow,
-                    onRestore = ::restoreWindow,
-                    onClose = { stopSelf() },
-                    availableUpdate = availableUpdate,
-                    checkingUpdate = checkingUpdate,
-                    downloadingUpdate = downloadingUpdate,
-                    downloadProgress = downloadProgress,
-                    updateFeedback = updateFeedback,
-                    onCheckUpdate = {
-                        if (!checkingUpdateState.value && !downloadingUpdateState.value) {
-                            scope.launch {
-                                checkingUpdateState.value = true
-                                updateFeedbackState.value = "Verificando atualizações..."
-                                when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
-                                    is UpdateCheckResult.Available -> {
-                                        availableUpdateState.value = res.info
-                                        updateFeedbackState.value = "Nova versão v${res.info.latestVersion} disponível!"
-                                    }
-                                    is UpdateCheckResult.UpToDate -> {
-                                        availableUpdateState.value = null
-                                        updateFeedbackState.value = "Você já está na versão mais recente (v${BuildConfig.VERSION_NAME})."
-                                    }
-                                    is UpdateCheckResult.Error -> {
-                                        updateFeedbackState.value = res.message
-                                    }
+                    FloatingCalculatorContent(
+                        state = calcState,
+                        themeConfig = themeConfig,
+                        transparency = transparency,
+                        minimized = minimized,
+                        copied = copied,
+                        onDigit = { calcState = CalculatorEngine.digit(calcState, it) },
+                        onDecimal = { calcState = CalculatorEngine.decimal(calcState) },
+                        onOperator = { calcState = CalculatorEngine.operator(calcState, it) },
+                        onEquals = { calcState = CalculatorEngine.equals(calcState) },
+                        onPercent = { calcState = CalculatorEngine.percent(calcState) },
+                        onToggleSign = { calcState = CalculatorEngine.toggleSign(calcState) },
+                        onClear = { calcState = CalculatorEngine.clear(calcState) },
+                        onClearHistory = { calcState = CalculatorEngine.clearHistory(calcState) },
+                        onSelectHistoryItem = { item ->
+                            calcState = CalculatorEngine.applyHistoryResult(calcState, item.result)
+                        },
+                        onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
+                        onCopy = {
+                            if (!calcState.error) {
+                                val textToCopy = CalculatorEngine.formatCopyText(calcState)
+                                clipboard?.setPrimaryClip(
+                                    ClipData.newPlainText("CalcFlutuante", textToCopy)
+                                )
+                                copied = true
+                                scope.launch {
+                                    delay(1300)
+                                    copied = false
                                 }
-                                checkingUpdateState.value = false
                             }
-                        }
-                    },
-                    onInstallUpdate = { info ->
-                        if (!downloadingUpdateState.value) {
-                            scope.launch {
-                                downloadingUpdateState.value = true
-                                downloadProgressState.intValue = 0
-                                updateFeedbackState.value = "Baixando v${info.latestVersion}..."
-                                val downloadResult = UpdateChecker.downloadApk(
-                                    context = this@FloatingCalculatorService,
-                                    info = info,
-                                    onProgress = { pct -> downloadProgressState.intValue = pct }
-                                )
-                                downloadingUpdateState.value = false
-                                downloadResult.fold(
-                                    onSuccess = { apkFile ->
-                                        when (val installRes = UpdateChecker.installApk(this@FloatingCalculatorService, apkFile)) {
-                                            is ApkInstallResult.Started -> {
-                                                updateFeedbackState.value = "Instalador iniciado para v${info.latestVersion}."
-                                            }
-                                            is ApkInstallResult.PermissionRequired -> {
-                                                updateFeedbackState.value = "Permita instalar apps desconhecidos e toque em Atualizar novamente."
-                                            }
-                                            is ApkInstallResult.Error -> {
-                                                updateFeedbackState.value = installRes.message
-                                            }
+                        },
+                        onDrag = ::moveBy,
+                        onResize = ::resizeBy,
+                        onResizeEdge = ::resizeFromEdge,
+                        onMinimize = ::minimizeWindow,
+                        onRestore = ::restoreWindow,
+                        onClose = { stopSelf() },
+                        availableUpdate = availableUpdate,
+                        checkingUpdate = checkingUpdate,
+                        downloadingUpdate = downloadingUpdate,
+                        downloadProgress = downloadProgress,
+                        updateFeedback = updateFeedback,
+                        onCheckUpdate = {
+                            if (!checkingUpdateState.value && !downloadingUpdateState.value) {
+                                scope.launch {
+                                    checkingUpdateState.value = true
+                                    updateFeedbackState.value = "Verificando atualizações..."
+                                    when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                                        is UpdateCheckResult.Available -> {
+                                            availableUpdateState.value = res.info
+                                            updateFeedbackState.value = "Nova versão v${res.info.latestVersion} disponível!"
                                         }
-                                    },
-                                    onFailure = { err ->
-                                        updateFeedbackState.value = err.message ?: "Falha ao baixar atualização."
+                                        is UpdateCheckResult.UpToDate -> {
+                                            availableUpdateState.value = null
+                                            updateFeedbackState.value = "Você já está na versão mais recente (v${BuildConfig.VERSION_NAME})."
+                                        }
+                                        is UpdateCheckResult.Error -> {
+                                            updateFeedbackState.value = res.message
+                                        }
                                     }
-                                )
+                                    checkingUpdateState.value = false
+                                }
                             }
-                        }
-                    },
-                    onDismissUpdate = { availableUpdateState.value = null },
-                    onOpenGitHub = { openGitHubRepo() },
-                    onReportFeedback = { openFeedbackEmail() },
-                    onTransparencyChange = ::updateTransparency,
-                    onThemeChange = ::updateTheme
-                )
+                        },
+                        onInstallUpdate = { info ->
+                            if (!downloadingUpdateState.value) {
+                                scope.launch {
+                                    downloadingUpdateState.value = true
+                                    downloadProgressState.intValue = 0
+                                    updateFeedbackState.value = "Baixando v${info.latestVersion}..."
+                                    val downloadResult = UpdateChecker.downloadApk(
+                                        context = this@FloatingCalculatorService,
+                                        info = info,
+                                        onProgress = { pct -> downloadProgressState.intValue = pct }
+                                    )
+                                    downloadingUpdateState.value = false
+                                    downloadResult.fold(
+                                        onSuccess = { apkFile ->
+                                            when (val installRes = UpdateChecker.installApk(this@FloatingCalculatorService, apkFile)) {
+                                                is ApkInstallResult.Started -> {
+                                                    updateFeedbackState.value = "Instalador iniciado para v${info.latestVersion}."
+                                                }
+                                                is ApkInstallResult.PermissionRequired -> {
+                                                    updateFeedbackState.value = "Permita instalar apps desconhecidos e toque em Atualizar novamente."
+                                                }
+                                                is ApkInstallResult.Error -> {
+                                                    updateFeedbackState.value = installRes.message
+                                                }
+                                            }
+                                        },
+                                        onFailure = { err ->
+                                            updateFeedbackState.value = err.message ?: "Falha ao baixar atualização."
+                                        }
+                                    )
+                                }
+                            }
+                        },
+                        onDismissUpdate = { availableUpdateState.value = null },
+                        onOpenGitHub = { openGitHubRepo() },
+                        onReportFeedback = { openFeedbackEmail() },
+                        onTransparencyChange = ::updateTransparency,
+                        onThemeChange = ::updateTheme
+                    )
+                }
             }
         }
 
