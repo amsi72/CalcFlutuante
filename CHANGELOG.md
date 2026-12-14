@@ -1,10 +1,17 @@
-Histórico de alterações do CalcFlutuante
+Histórico de Versões — CalcFlutuante
 
-Versão 1.0.1
-- Adicionado botão com ícone do GitHub na tela Sobre apontando para https://github.com/amsi72/CalcFlutuante
-- Adicionado botão com ícone para sugestões ou relato de erros apontando para calc@111072.xyz
-- Adicionado histórico de versões integrado na tela Sobre do aplicativo
+v1.0.2
+- Atualização interna no aplicativo: download e instalação de novas versões realizados diretamente dentro do CalcFlutuante, com acompanhamento de progresso e acionamento automático do instalador Android, sem abrir o navegador.
+- Menu superior simplificado: remoção da opção duplicada "Atualizações" no menu de três pontos, mantendo acesso direto a "Cores" e "Sobre".
+- Suporte nativo para instalação de pacotes internos via FileProvider (`cache-path` `updates/`) e permissão `REQUEST_INSTALL_PACKAGES`.
 
-Versão 1.0
-- Lançamento inicial da calculadora flutuante em Kotlin e Jetpack Compose
-- Histórico contínuo no display, personalização de cores e transparência e verificação de atualizações pelo GitHub
+v1.0.1
+- Botão com ícone do GitHub na tela Sobre para acesso direto ao repositório oficial.
+- Botão de sugestões ou erro vinculado a calc@111072.xyz.
+- Histórico de alterações integrado na tela Sobre do aplicativo.
+
+v1.0
+- Lançamento inicial com janela flutuante redimensionável e minimizável em bolha.
+- Histórico contínuo de cálculos com reutilização de itens e cópia da sequência formatada.
+- Personalização completa de paletas e cores individuais de visor, fundo e teclas, além de controle de opacidade.
+- Verificação automática e manual de atualizações via GitHub Releases.
