@@ -1,43 +1,17 @@
-# Changelog — CalcFlutuante
+Histórico de Versões — CalcFlutuante
 
-Todas as alterações notáveis deste projeto são documentadas neste arquivo.
+v1.0.2
+- Atualização interna no aplicativo: download e instalação de novas versões realizados diretamente dentro do CalcFlutuante, com acompanhamento de progresso e acionamento automático do instalador Android, sem abrir o navegador.
+- Menu superior simplificado: remoção da opção duplicada "Atualizações" no menu de três pontos, mantendo acesso direto a "Cores" e "Sobre".
+- Suporte nativo para instalação de pacotes internos via FileProvider (`cache-path` `updates/`) e permissão `REQUEST_INSTALL_PACKAGES`.
 
-## [1.0.3] - 2026-12-14
+v1.0.1
+- Botão com ícone do GitHub na tela Sobre para acesso direto ao repositório oficial.
+- Botão de sugestões ou erro vinculado a calc@111072.xyz.
+- Histórico de alterações integrado na tela Sobre do aplicativo.
 
-### Adicionado
-- Novo ícone adaptativo com identidade visual inspirada no tema **Saturno Órbita** (`ic_launcher_background.xml` e `ic_launcher_foreground.xml`).
-- Separação de cores em três grupos funcionais no teclado: operadores básicos (`÷`, `×`, `-`, `+`), botão igual (`=`) e ações de limpeza/porcentagem (`C`, `%`, apagar).
-
-### Alterado
-- Alça de redimensionamento isolada no canto inferior direito fora da área clicável das teclas para evitar toques acidentais.
-- Telas **Cores e Opacidade** e **Sobre** com botão de retorno na barra superior e itens de ação sem contorno de botão na tela **Sobre**.
-- Descrição do aplicativo e notas de versão refinadas (`versionCode = 12`).
-
----
-
-## [1.0.2] - 2026-12-14
-
-### Adicionado
-- Novo tema predefinido **Saturno Órbita** e atualização visual do aplicativo.
-
-### Alterado
-- Botão de fechar (`X`) na barra superior da janela flutuante estilizado em vermelho (`#E53935`).
-- Incremento de versão para `1.0.2` (`versionCode = 11`).
-
----
-
-## [1.0.1] - 2026-12-01
-
-### Alterado
-- Atualização direta sobre instalações existentes mantendo temas e preferências.
-- Verificação e instalação interna de atualizações centralizada na tela **Sobre**.
-
----
-
-## [1.0.0] - 2026-11-15
-
-### Adicionado
-- Lançamento inicial do **CalcFlutuante** em Kotlin e Jetpack Compose.
-- Janela flutuante com arraste livre, minimização em bolha e redimensionamento pelas bordas e cantos.
-- Visor com histórico contínuo, limpeza rápida e cópia do resultado ou expressão.
-- Temas predefinidos, ajuste de opacidade e tela **Sobre**.
+v1.0
+- Lançamento inicial com janela flutuante redimensionável e minimizável em bolha.
+- Histórico contínuo de cálculos com reutilização de itens e cópia da sequência formatada.
+- Personalização completa de paletas e cores individuais de visor, fundo e teclas, além de controle de opacidade.
+- Verificação automática e manual de atualizações via GitHub Releases.

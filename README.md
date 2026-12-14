@@ -10,7 +10,7 @@ Principais recursos
 
 Instalação e atualização
 1. Acesse a página de releases em https://github.com/amsi72/CalcFlutuante/releases
-2. Baixe o arquivo CalcFlutuante-v1.0.3.apk na seção Assets.
+2. Baixe o arquivo CalcFlutuante-v1.0.1.apk na seção Assets.
 3. Abra o arquivo no Android para instalar ou atualizar por cima mantendo as preferências salvas.
 
 Contato e repositório
