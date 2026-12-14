@@ -151,17 +151,27 @@ val PresetCalcThemes = listOf(
 private val CloseButtonRed = Color(0xFFE53935)
 private val CloseButtonRedContainer = Color(0x33E53935)
 
+private fun evalExprString(expr: String): String? {
+    if (expr.isBlank()) return null
+    return try {
+        val raw = CalculatorEngine.evaluate(expr)
+        raw?.toString()
+    } catch (_: Throwable) {
+        null
+    }
+}
+
 @Composable
-fun FloatingCalculatorWindow(
-    versionName: String,
+fun FloatingCalculatorContent(
+    versionName: String = "1.0.3",
     initialTheme: CalcTheme = PresetCalcThemes[1],
     initialOpacity: Float = 0.96f,
     onThemeChanged: (CalcTheme) -> Unit = {},
     onOpacityChanged: (Float) -> Unit = {},
-    onDragWindow: (dx: Float, dy: Float) -> Unit,
-    onResizeWindow: (dw: Float, dh: Float) -> Unit,
-    onMinimize: () -> Unit,
-    onClose: () -> Unit,
+    onDragWindow: (dx: Float, dy: Float) -> Unit = { _, _ -> },
+    onResizeWindow: (dw: Float, dh: Float) -> Unit = { _, _ -> },
+    onMinimize: () -> Unit = {},
+    onClose: () -> Unit = {},
     onCheckAndInstallUpdate: (suspend (onProgress: (String) -> Unit) -> String)? = null
 ) {
     var currentTheme by remember { mutableStateOf(initialTheme) }
@@ -190,7 +200,7 @@ fun FloatingCalculatorWindow(
         } else {
             expression += token
         }
-        val preview = CalculatorEngine.evaluateSafe(expression)
+        val preview = evalExprString(expression)
         if (preview != null) {
             resultText = preview
         }
@@ -219,14 +229,14 @@ fun FloatingCalculatorWindow(
             resultText = if (expression.isEmpty()) {
                 "0"
             } else {
-                CalculatorEngine.evaluateSafe(expression) ?: resultText
+                evalExprString(expression) ?: resultText
             }
         }
     }
 
     fun handleEquals() {
         if (expression.isBlank()) return
-        val evaluated = CalculatorEngine.evaluateSafe(expression) ?: "Erro"
+        val evaluated = evalExprString(expression) ?: "Erro"
         historyLines = historyLines + "$expression = $evaluated"
         resultText = evaluated
         justEvaluated = true
@@ -523,7 +533,6 @@ fun FloatingCalculatorWindow(
             }
         }
 
-        // Alça de redimensionamento dedicada na borda/canto inferior direito, isolada dos botões
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -583,6 +592,33 @@ fun FloatingCalculatorWindow(
             onDismiss = { showAboutDialog = false }
         )
     }
+}
+
+@Composable
+fun FloatingCalculatorWindow(
+    versionName: String = "1.0.3",
+    initialTheme: CalcTheme = PresetCalcThemes[1],
+    initialOpacity: Float = 0.96f,
+    onThemeChanged: (CalcTheme) -> Unit = {},
+    onOpacityChanged: (Float) -> Unit = {},
+    onDragWindow: (dx: Float, dy: Float) -> Unit = { _, _ -> },
+    onResizeWindow: (dw: Float, dh: Float) -> Unit = { _, _ -> },
+    onMinimize: () -> Unit = {},
+    onClose: () -> Unit = {},
+    onCheckAndInstallUpdate: (suspend (onProgress: (String) -> Unit) -> String)? = null
+) {
+    FloatingCalculatorContent(
+        versionName = versionName,
+        initialTheme = initialTheme,
+        initialOpacity = initialOpacity,
+        onThemeChanged = onThemeChanged,
+        onOpacityChanged = onOpacityChanged,
+        onDragWindow = onDragWindow,
+        onResizeWindow = onResizeWindow,
+        onMinimize = onMinimize,
+        onClose = onClose,
+        onCheckAndInstallUpdate = onCheckAndInstallUpdate
+    )
 }
 
 @Composable
@@ -754,7 +790,7 @@ private fun AboutDialog(
             ),
             "v1.0.1" to listOf(
                 "Atualização direta sobre instalações existentes mantendo temas e preferências.",
-                "Verificação de atualizações centralizada na tela Sobre."
+                "Verificação e instalação interna de atualizações centralizada na tela Sobre."
             ),
             "v1.0.0" to listOf(
                 "Lançamento inicial com janela sobreposta redimensionável, histórico contínuo, temas e opacidade."
