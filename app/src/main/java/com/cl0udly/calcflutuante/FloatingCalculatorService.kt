@@ -199,6 +199,7 @@ class FloatingCalculatorService : Service(),
                 val availableUpdate by availableUpdateState
                 val checkingUpdate by checkingUpdateState
                 val updateFeedback by updateFeedbackState
+                val scope = rememberCoroutineScope()
 
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
@@ -277,6 +278,8 @@ class FloatingCalculatorService : Service(),
                     },
                     onOpenUpdate = { info -> openUpdateTarget(info) },
                     onDismissUpdate = { availableUpdateState.value = null },
+                    onOpenGitHub = { openGitHubRepo() },
+                    onReportFeedback = { openFeedbackEmail() },
                     onTransparencyChange = ::updateTransparency,
                     onThemeChange = ::updateTheme
                 )
@@ -402,6 +405,43 @@ class FloatingCalculatorService : Service(),
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 startActivity(fallbackIntent)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun openGitHubRepo() {
+        val repoUrl = "https://github.com/amsi72/CalcFlutuante"
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(repoUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun openFeedbackEmail() {
+        val subject = "CalcFlutuante v${BuildConfig.VERSION_NAME} - Sugestão / Erro"
+        val mailtoUri = android.net.Uri.parse(
+            "mailto:calc@111072.xyz?subject=${android.net.Uri.encode(subject)}"
+        )
+        try {
+            val sendToIntent = Intent(Intent.ACTION_SENDTO, mailtoUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(sendToIntent)
+        } catch (_: Exception) {
+            try {
+                val fallbackIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "message/rfc822"
+                    putExtra(Intent.EXTRA_EMAIL, arrayOf("calc@111072.xyz"))
+                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(Intent.createChooser(fallbackIntent, "Enviar sugestão ou erro").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
             } catch (_: Exception) {
             }
         }
