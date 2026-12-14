@@ -3,37 +3,34 @@ package com.cl0udly.calcflutuante
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.service.quicksettings.TileService
 import android.view.Gravity
 import android.view.WindowManager
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -45,18 +42,40 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
-class FloatingCalculatorService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
+class FloatingCalculatorService : Service(),
+    LifecycleOwner,
+    ViewModelStoreOwner,
+    SavedStateRegistryOwner {
 
-    private val lifecycleRegistry = LifecycleRegistry(this)
+    private lateinit var lifecycleRegistry: LifecycleRegistry
+    private lateinit var savedStateRegistryController: SavedStateRegistryController
+    private lateinit var windowManager: WindowManager
     private val store = ViewModelStore()
-    private val savedStateRegistryController = SavedStateRegistryController.create(this)
+
+    private var overlayView: ComposeView? = null
+    private lateinit var windowParams: WindowManager.LayoutParams
+
+    private val minimizedState = mutableStateOf(false)
+    private val transparencyState = mutableFloatStateOf(0f)
+    private val availableUpdateState = mutableStateOf<UpdateInfo?>(null)
+    private val checkingUpdateState = mutableStateOf(false)
+    private val downloadingUpdateState = mutableStateOf(false)
+    private val downloadProgressState = mutableIntStateOf(0)
+    private val updateFeedbackState = mutableStateOf<String?>(null)
+    private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
+
+    private var savedWidth = 0
+    private var savedHeight = 0
 
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
@@ -67,391 +86,496 @@ class FloatingCalculatorService : Service(), LifecycleOwner, ViewModelStoreOwner
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
 
-    private lateinit var windowManager: WindowManager
-    private var windowView: ComposeView? = null
-    private var bubbleView: ComposeView? = null
-
-    private var windowParams: WindowManager.LayoutParams? = null
-    private var bubbleParams: WindowManager.LayoutParams? = null
-
-    private var isMinimized by mutableStateOf(false)
-
-    companion object {
-        @Volatile
-        var isRunning: Boolean = false
-            private set
-
-        fun toggle(context: Context) {
-            val appCtx = context.applicationContext
-            val intent = Intent(appCtx, FloatingCalculatorService::class.java)
-            if (isRunning) {
-                appCtx.stopService(intent)
-            } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    appCtx.startForegroundService(intent)
-                } else {
-                    appCtx.startService(intent)
-                }
-            }
-        }
-
-        private const val CHANNEL_ID = "calc_flutuante_channel"
-        private const val NOTIFICATION_ID = 1001
-        private const val PREFS_NAME = "calc_flutuante_prefs"
-        private const val KEY_THEME_NAME = "theme_name"
-        private const val KEY_OPACITY = "opacity"
-        private const val KEY_WIN_W = "win_w"
-        private const val KEY_WIN_H = "win_h"
-        private const val KEY_WIN_X = "win_x"
-        private const val KEY_WIN_Y = "win_y"
-        private const val KEY_BUBBLE_X = "bubble_x"
-        private const val KEY_BUBBLE_Y = "bubble_y"
-        private const val GITHUB_LATEST_API = "https://api.github.com/repos/amsi72/CalcFlutuante/releases/latest"
-    }
-
     override fun onCreate() {
         super.onCreate()
-        isRunning = true
+        windowManager = getSystemService(WindowManager::class.java)
+        lifecycleRegistry = LifecycleRegistry(this)
+        savedStateRegistryController = SavedStateRegistryController.create(this)
         savedStateRegistryController.performRestore(null)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
 
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        startForegroundServiceNotification()
+        transparencyState.floatValue = CalculatorThemeRepository.loadTransparency(this)
+        themeState.value = CalculatorThemeRepository.loadTheme(this)
+
+        createNotificationChannel()
+        startForegroundNotification()
 
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return
         }
-
-        setupFloatingWindow()
-        setupBubbleWindow()
-        showCalculatorWindow()
+        showOverlay()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (windowView == null) {
-            setupFloatingWindow()
-            setupBubbleWindow()
+        if (overlayView == null) {
+            showOverlay()
         }
-        showCalculatorWindow()
-        return START_STICKY
-    }
-
-    override fun onDestroy() {
-        isRunning = false
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-        removeViewSafely(windowView)
-        removeViewSafely(bubbleView)
-        store.clear()
-        super.onDestroy()
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun startForegroundServiceNotification() {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "CalcFlutuante",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            manager.createNotificationChannel(channel)
-        }
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("CalcFlutuante")
-            .setContentText("Calculadora flutuante ativa")
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setOngoing(true)
-            .build()
-        startForeground(NOTIFICATION_ID, notification)
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val view = overlayView ?: return
+        windowParams.width = min(windowParams.width, screenWidth())
+        windowParams.height = min(windowParams.height, screenHeight())
+        clampWindow()
+        windowManager.updateViewLayout(view, windowParams)
     }
 
-    private fun overlayType(): Int {
-        return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-    }
-
-    private fun prefs() = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    private fun loadSavedTheme(): CalcTheme {
-        val name = prefs().getString(KEY_THEME_NAME, PresetCalcThemes[1].name)
-        return PresetCalcThemes.firstOrNull { it.name == name } ?: PresetCalcThemes[1]
-    }
-
-    private fun saveTheme(theme: CalcTheme) {
-        prefs().edit().putString(KEY_THEME_NAME, theme.name).apply()
-    }
-
-    private fun loadSavedOpacity(): Float {
-        return prefs().getFloat(KEY_OPACITY, 0.96f).coerceIn(0.35f, 1.0f)
-    }
-
-    private fun saveOpacity(opacity: Float) {
-        prefs().edit().putFloat(KEY_OPACITY, opacity.coerceIn(0.35f, 1.0f)).apply()
-    }
-
-    private fun dpToPx(dp: Float): Int {
-        return (dp * resources.displayMetrics.density).roundToInt()
-    }
-
-    private fun setupFloatingWindow() {
-        val metrics = resources.displayMetrics
-        val defaultW = (metrics.widthPixels * 0.72f).roundToInt().coerceAtLeast(dpToPx(240f))
-        val defaultH = (metrics.heightPixels * 0.52f).roundToInt().coerceAtLeast(dpToPx(320f))
-
-        val savedW = prefs().getInt(KEY_WIN_W, defaultW)
-        val savedH = prefs().getInt(KEY_WIN_H, defaultH)
-        val savedX = prefs().getInt(KEY_WIN_X, 0)
-        val savedY = prefs().getInt(KEY_WIN_Y, dpToPx(40f))
-
-        val params = WindowManager.LayoutParams(
-            savedW,
-            savedH,
-            overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = savedX
-            y = savedY
-        }
-        windowParams = params
-
-        val versionName = try {
-            val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0)
-            }
-            pInfo.versionName ?: "1.0.3"
-        } catch (_: Exception) {
-            "1.0.3"
-        }
-
-        val view = ComposeView(this).apply {
-            setViewTreeLifecycleOwner(this@FloatingCalculatorService)
-            setViewTreeViewModelStoreOwner(this@FloatingCalculatorService)
-            setViewTreeSavedStateRegistryOwner(this@FloatingCalculatorService)
-
-            setContent {
-                CalcFlutuanteTheme {
-                    FloatingCalculatorContent(
-                        versionName = versionName,
-                        initialTheme = loadSavedTheme(),
-                        initialOpacity = loadSavedOpacity(),
-                        onThemeChanged = { selectedTheme: CalcTheme ->
-                            saveTheme(selectedTheme)
-                        },
-                        onOpacityChanged = { newOpacity: Float ->
-                            saveOpacity(newOpacity)
-                        },
-                        onDragWindow = { dx: Float, dy: Float ->
-                            moveWindowBy(dx, dy)
-                        },
-                        onResizeWindow = { dw: Float, dh: Float ->
-                            resizeWindowBy(dw, dh)
-                        },
-                        onMinimize = {
-                            minimizeToBubble()
-                        },
-                        onClose = {
-                            stopSelf()
-                        },
-                        onCheckAndInstallUpdate = { onProgress: (String) -> Unit ->
-                            checkGitHubRelease(versionName, onProgress)
-                        }
-                    )
-                }
-            }
-        }
-        windowView = view
-    }
-
-    private fun setupBubbleWindow() {
-        val sizePx = dpToPx(54f)
-        val params = WindowManager.LayoutParams(
-            sizePx,
-            sizePx,
-            overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = prefs().getInt(KEY_BUBBLE_X, dpToPx(16f))
-            y = prefs().getInt(KEY_BUBBLE_Y, dpToPx(160f))
-        }
-        bubbleParams = params
-
-        val view = ComposeView(this).apply {
-            setViewTreeLifecycleOwner(this@FloatingCalculatorService)
-            setViewTreeViewModelStoreOwner(this@FloatingCalculatorService)
-            setViewTreeSavedStateRegistryOwner(this@FloatingCalculatorService)
-
-            setContent {
-                CalcFlutuanteTheme {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(Color(0xFFD9A441))
-                            .pointerInput(Unit) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    moveBubbleBy(dragAmount.x, dragAmount.y)
-                                }
-                            }
-                            .clickable {
-                                showCalculatorWindow()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Calculate,
-                            contentDescription = "Restaurar calculadora",
-                            tint = Color(0xFF1B242B),
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-            }
-        }
-        bubbleView = view
-    }
-
-    private fun showCalculatorWindow() {
-        isMinimized = false
-        removeViewSafely(bubbleView)
-        val wView = windowView
-        val wParams = windowParams
-        if (wView != null && wParams != null) {
-            if (wView.parent == null) {
-                windowManager.addView(wView, wParams)
-            } else {
-                windowManager.updateViewLayout(wView, wParams)
-            }
-        }
-    }
-
-    private fun minimizeToBubble() {
-        isMinimized = true
-        removeViewSafely(windowView)
-        val bView = bubbleView
-        val bParams = bubbleParams
-        if (bView != null && bParams != null) {
-            if (bView.parent == null) {
-                windowManager.addView(bView, bParams)
-            } else {
-                windowManager.updateViewLayout(bView, bParams)
-            }
-        }
-    }
-
-    private fun moveWindowBy(dx: Float, dy: Float) {
-        val params = windowParams ?: return
-        val view = windowView ?: return
-        val metrics = resources.displayMetrics
-        val maxX = (metrics.widthPixels - params.width).coerceAtLeast(0)
-        val maxY = (metrics.heightPixels - params.height).coerceAtLeast(0)
-        params.x = (params.x + dx.roundToInt()).coerceIn(0, maxX)
-        params.y = (params.y + dy.roundToInt()).coerceIn(0, maxY)
-        prefs().edit().putInt(KEY_WIN_X, params.x).putInt(KEY_WIN_Y, params.y).apply()
-        if (view.parent != null) {
-            windowManager.updateViewLayout(view, params)
-        }
-    }
-
-    private fun resizeWindowBy(dw: Float, dh: Float) {
-        val params = windowParams ?: return
-        val view = windowView ?: return
-        val metrics = resources.displayMetrics
-        val minW = dpToPx(220f)
-        val minH = dpToPx(280f)
-        val maxW = (metrics.widthPixels - params.x).coerceAtLeast(minW)
-        val maxH = (metrics.heightPixels - params.y).coerceAtLeast(minH)
-        params.width = (params.width + dw.roundToInt()).coerceIn(minW, maxW)
-        params.height = (params.height + dh.roundToInt()).coerceIn(minH, maxH)
-        prefs().edit().putInt(KEY_WIN_W, params.width).putInt(KEY_WIN_H, params.height).apply()
-        if (view.parent != null) {
-            windowManager.updateViewLayout(view, params)
-        }
-    }
-
-    private fun moveBubbleBy(dx: Float, dy: Float) {
-        val params = bubbleParams ?: return
-        val view = bubbleView ?: return
-        val metrics = resources.displayMetrics
-        val maxX = (metrics.widthPixels - params.width).coerceAtLeast(0)
-        val maxY = (metrics.heightPixels - params.height).coerceAtLeast(0)
-        params.x = (params.x + dx.roundToInt()).coerceIn(0, maxX)
-        params.y = (params.y + dy.roundToInt()).coerceIn(0, maxY)
-        prefs().edit().putInt(KEY_BUBBLE_X, params.x).putInt(KEY_BUBBLE_Y, params.y).apply()
-        if (view.parent != null) {
-            windowManager.updateViewLayout(view, params)
-        }
-    }
-
-    private fun removeViewSafely(view: ComposeView?) {
-        if (view != null && view.parent != null) {
+    override fun onDestroy() {
+        overlayView?.let { view ->
             try {
                 windowManager.removeView(view)
+            } catch (_: Exception) {
+            }
+            view.disposeComposition()
+        }
+        overlayView = null
+        if (this::lifecycleRegistry.isInitialized) {
+            lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        }
+        store.clear()
+        setRunning(false)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        super.onDestroy()
+    }
+
+    private fun showOverlay() {
+        if (overlayView != null) return
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
+
+        val screenWidth = screenWidth()
+        val screenHeight = screenHeight()
+        val minWidth = dp(165)
+        val minHeight = dp(245)
+        val width = min(dp(330), max(minWidth, screenWidth - dp(24)))
+        val height = min(dp(500), max(minHeight, screenHeight - dp(72)))
+
+        windowParams = WindowManager.LayoutParams(
+            width,
+            height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = max(0, screenWidth - width - dp(12))
+            y = max(dp(40), (screenHeight - height) / 3)
+            alpha = 1f
+            title = "CalcFlutuante"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+            }
+        }
+
+        val view = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@FloatingCalculatorService)
+            setViewTreeViewModelStoreOwner(this@FloatingCalculatorService)
+            setViewTreeSavedStateRegistryOwner(this@FloatingCalculatorService)
+            setContent {
+                val service = this@FloatingCalculatorService
+                var calcState by remember { mutableStateOf(CalcState()) }
+                var copied by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
+                val clipboard = remember {
+                    service.getSystemService(ClipboardManager::class.java)
+                }
+                val minimized by minimizedState
+                val transparency by transparencyState
+                val availableUpdate by availableUpdateState
+                val checkingUpdate by checkingUpdateState
+                val downloadingUpdate by downloadingUpdateState
+                val downloadProgress by downloadProgressState
+                val updateFeedback by updateFeedbackState
+
+                LaunchedEffect(Unit) {
+                    if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
+                        UpdateChecker.markAutoChecked(this@FloatingCalculatorService)
+                        when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                            is UpdateCheckResult.Available -> {
+                                availableUpdateState.value = res.info
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+                val themeConfig by themeState
+
+                FloatingCalculatorContent(
+                    state = calcState,
+                    themeConfig = themeConfig,
+                    transparency = transparency,
+                    minimized = minimized,
+                    copied = copied,
+                    onDigit = { calcState = CalculatorEngine.digit(calcState, it) },
+                    onDecimal = { calcState = CalculatorEngine.decimal(calcState) },
+                    onOperator = { calcState = CalculatorEngine.operator(calcState, it) },
+                    onEquals = { calcState = CalculatorEngine.equals(calcState) },
+                    onPercent = { calcState = CalculatorEngine.percent(calcState) },
+                    onToggleSign = { calcState = CalculatorEngine.toggleSign(calcState) },
+                    onClear = { calcState = CalculatorEngine.clear(calcState) },
+                    onClearHistory = { calcState = CalculatorEngine.clearHistory(calcState) },
+                    onSelectHistoryItem = { item ->
+                        calcState = CalculatorEngine.applyHistoryResult(calcState, item.result)
+                    },
+                    onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
+                    onCopy = {
+                        if (!calcState.error) {
+                            val textToCopy = CalculatorEngine.formatCopyText(calcState)
+                            clipboard?.setPrimaryClip(
+                                ClipData.newPlainText("CalcFlutuante", textToCopy)
+                            )
+                            copied = true
+                            scope.launch {
+                                delay(1300)
+                                copied = false
+                            }
+                        }
+                    },
+                    onDrag = ::moveBy,
+                    onResize = ::resizeBy,
+                    onResizeEdge = ::resizeFromEdge,
+                    onMinimize = ::minimizeWindow,
+                    onRestore = ::restoreWindow,
+                    onClose = { stopSelf() },
+                    availableUpdate = availableUpdate,
+                    checkingUpdate = checkingUpdate,
+                    downloadingUpdate = downloadingUpdate,
+                    downloadProgress = downloadProgress,
+                    updateFeedback = updateFeedback,
+                    onCheckUpdate = {
+                        if (!checkingUpdateState.value && !downloadingUpdateState.value) {
+                            scope.launch {
+                                checkingUpdateState.value = true
+                                updateFeedbackState.value = "Verificando atualizações..."
+                                when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                                    is UpdateCheckResult.Available -> {
+                                        availableUpdateState.value = res.info
+                                        updateFeedbackState.value = "Nova versão v${res.info.latestVersion} disponível!"
+                                    }
+                                    is UpdateCheckResult.UpToDate -> {
+                                        availableUpdateState.value = null
+                                        updateFeedbackState.value = "Você já está na versão mais recente (v${BuildConfig.VERSION_NAME})."
+                                    }
+                                    is UpdateCheckResult.Error -> {
+                                        updateFeedbackState.value = res.message
+                                    }
+                                }
+                                checkingUpdateState.value = false
+                            }
+                        }
+                    },
+                    onInstallUpdate = { info ->
+                        if (!downloadingUpdateState.value) {
+                            scope.launch {
+                                downloadingUpdateState.value = true
+                                downloadProgressState.intValue = 0
+                                updateFeedbackState.value = "Baixando v${info.latestVersion}..."
+                                val downloadResult = UpdateChecker.downloadApk(
+                                    context = this@FloatingCalculatorService,
+                                    info = info,
+                                    onProgress = { pct -> downloadProgressState.intValue = pct }
+                                )
+                                downloadingUpdateState.value = false
+                                downloadResult.fold(
+                                    onSuccess = { apkFile ->
+                                        when (val installRes = UpdateChecker.installApk(this@FloatingCalculatorService, apkFile)) {
+                                            is ApkInstallResult.Started -> {
+                                                updateFeedbackState.value = "Instalador iniciado para v${info.latestVersion}."
+                                            }
+                                            is ApkInstallResult.PermissionRequired -> {
+                                                updateFeedbackState.value = "Permita instalar apps desconhecidos e toque em Atualizar novamente."
+                                            }
+                                            is ApkInstallResult.Error -> {
+                                                updateFeedbackState.value = installRes.message
+                                            }
+                                        }
+                                    },
+                                    onFailure = { err ->
+                                        updateFeedbackState.value = err.message ?: "Falha ao baixar atualização."
+                                    }
+                                )
+                            }
+                        }
+                    },
+                    onDismissUpdate = { availableUpdateState.value = null },
+                    onOpenGitHub = { openGitHubRepo() },
+                    onReportFeedback = { openFeedbackEmail() },
+                    onTransparencyChange = ::updateTransparency,
+                    onThemeChange = ::updateTheme
+                )
+            }
+        }
+
+        try {
+            windowManager.addView(view, windowParams)
+        } catch (_: Exception) {
+            view.disposeComposition()
+            stopSelf()
+            return
+        }
+        overlayView = view
+        lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        setRunning(true)
+    }
+
+    private fun moveBy(dx: Float, dy: Float) {
+        val view = overlayView ?: return
+        val newX = (windowParams.x + dx.roundToInt())
+            .coerceIn(0, max(0, screenWidth() - windowParams.width))
+        val newY = (windowParams.y + dy.roundToInt())
+            .coerceIn(0, max(0, screenHeight() - windowParams.height))
+        if (newX == windowParams.x && newY == windowParams.y) return
+        windowParams.x = newX
+        windowParams.y = newY
+        windowManager.updateViewLayout(view, windowParams)
+    }
+
+    private fun resizeBy(dx: Float, dy: Float) {
+        resizeFromEdge(dx = dx, dy = dy, fromLeft = false, fromTop = false)
+    }
+
+    private fun resizeFromEdge(
+        dx: Float,
+        dy: Float,
+        fromLeft: Boolean,
+        fromTop: Boolean
+    ) {
+        val view = overlayView ?: return
+        val minWidth = dp(165)
+        val minHeight = dp(245)
+        val oldWidth = windowParams.width
+        val oldHeight = windowParams.height
+
+        val deltaW = if (fromLeft) -dx.roundToInt() else dx.roundToInt()
+        val deltaH = if (fromTop) -dy.roundToInt() else dy.roundToInt()
+
+        val newWidth = (oldWidth + deltaW).coerceIn(minWidth, max(minWidth, screenWidth()))
+        val newHeight = (oldHeight + deltaH).coerceIn(minHeight, max(minHeight, screenHeight()))
+
+        val appliedW = newWidth - oldWidth
+        val appliedH = newHeight - oldHeight
+
+        if (appliedW == 0 && appliedH == 0) return
+
+        windowParams.width = newWidth
+        windowParams.height = newHeight
+
+        if (fromLeft && appliedW != 0) {
+            windowParams.x = (windowParams.x - appliedW)
+                .coerceIn(0, max(0, screenWidth() - newWidth))
+        }
+        if (fromTop && appliedH != 0) {
+            windowParams.y = (windowParams.y - appliedH)
+                .coerceIn(0, max(0, screenHeight() - newHeight))
+        }
+
+        clampWindow()
+        windowManager.updateViewLayout(view, windowParams)
+    }
+
+    private fun minimizeWindow() {
+        if (minimizedState.value) return
+        val view = overlayView ?: return
+        savedWidth = windowParams.width
+        savedHeight = windowParams.height
+        minimizedState.value = true
+        val size = dp(64)
+        windowParams.width = size
+        windowParams.height = size
+        clampWindow()
+        windowManager.updateViewLayout(view, windowParams)
+    }
+
+    private fun restoreWindow() {
+        if (!minimizedState.value) return
+        val view = overlayView ?: return
+        minimizedState.value = false
+        windowParams.width = max(savedWidth, dp(165))
+        windowParams.height = max(savedHeight, dp(245))
+        clampWindow()
+        windowManager.updateViewLayout(view, windowParams)
+    }
+
+    private fun updateTransparency(value: Float) {
+        val clamped = value.coerceIn(0f, 0.85f)
+        if (abs(clamped - transparencyState.floatValue) < 0.005f) return
+        transparencyState.floatValue = clamped
+        if (windowParams.alpha != 1f) {
+            windowParams.alpha = 1f
+            overlayView?.let { windowManager.updateViewLayout(it, windowParams) }
+        }
+        CalculatorThemeRepository.saveTransparency(this, clamped)
+    }
+
+    private fun updateTheme(config: CalculatorThemeConfig) {
+        themeState.value = config
+        CalculatorThemeRepository.saveTheme(this, config)
+    }
+
+    private fun openGitHubRepo() {
+        val repoUrl = "https://github.com/amsi72/CalcFlutuante"
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun openFeedbackEmail() {
+        val subject = "CalcFlutuante v${BuildConfig.VERSION_NAME} - Sugestão / Erro"
+        val mailtoUri = Uri.parse(
+            "mailto:calc@111072.xyz?subject=${Uri.encode(subject)}"
+        )
+        try {
+            val sendToIntent = Intent(Intent.ACTION_SENDTO, mailtoUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(sendToIntent)
+        } catch (_: Exception) {
+            try {
+                val fallbackIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "message/rfc822"
+                    putExtra(Intent.EXTRA_EMAIL, arrayOf("calc@111072.xyz"))
+                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(Intent.createChooser(fallbackIntent, "Enviar sugestão ou erro").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
             } catch (_: Exception) {
             }
         }
     }
 
-    private suspend fun checkGitHubRelease(
-        currentVersion: String,
-        onProgress: (String) -> Unit
-    ): String = withContext(Dispatchers.IO) {
+    private fun clampWindow() {
+        windowParams.x = windowParams.x
+            .coerceIn(0, max(0, screenWidth() - windowParams.width))
+        windowParams.y = windowParams.y
+            .coerceIn(0, max(0, screenHeight() - windowParams.height))
+    }
+
+    private fun screenWidth(): Int = resources.displayMetrics.widthPixels
+
+    private fun screenHeight(): Int = resources.displayMetrics.heightPixels
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun createNotificationChannel() {
+        val manager = getSystemService(NotificationManager::class.java)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.notification_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = getString(R.string.notification_channel_description)
+            setShowBadge(false)
+            enableLights(false)
+            enableVibration(false)
+            setSound(null, null)
+            lockscreenVisibility = Notification.VISIBILITY_SECRET
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun startForegroundNotification() {
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            1,
+            Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, FloatingCalculatorService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_calculator_tile)
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentText(getString(R.string.notification_text))
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .addAction(
+                R.drawable.ic_calculator_tile,
+                getString(R.string.notification_action_close),
+                stopIntent
+            )
+            .build()
+    }
+
+    companion object {
+        const val ACTION_STOP = "com.cl0udly.calcflutuante.action.STOP"
+        private const val CHANNEL_ID = "calcflutuante_overlay"
+        private const val NOTIFICATION_ID = 4107
+
+        private val _isRunning = MutableStateFlow(false)
+        val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
+
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, FloatingCalculatorService::class.java)
+            )
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, FloatingCalculatorService::class.java))
+        }
+
+        fun toggle(context: Context) {
+            if (_isRunning.value) stop(context) else start(context)
+        }
+    }
+
+    private fun setRunning(running: Boolean) {
+        if (_isRunning.value == running) return
+        _isRunning.value = running
         try {
-            withContext(Dispatchers.Main) {
-                onProgress("Consultando release no GitHub...")
-            }
-            val conn = (URL(GITHUB_LATEST_API).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/vnd.github+json")
-                connectTimeout = 8000
-                readTimeout = 8000
-            }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                conn.disconnect()
-                return@withContext "Não foi possível consultar o GitHub (HTTP $code)."
-            }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-
-            val json = JSONObject(body)
-            val latestTag = json.optString("tag_name", "").removePrefix("v").trim()
-            val htmlUrl = json.optString("html_url", "https://github.com/amsi72/CalcFlutuante/releases")
-
-            if (latestTag.isEmpty()) {
-                return@withContext "Nenhuma versão publicada encontrada."
-            }
-
-            val cleanCurrent = currentVersion.removePrefix("v").trim()
-            if (latestTag == cleanCurrent) {
-                return@withContext "Você já está na versão mais recente ($currentVersion)."
-            }
-
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(htmlUrl)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(intent)
-            "Nova versão v$latestTag disponível."
+            TileService.requestListeningState(
+                this,
+                ComponentName(this, CalculatorTileService::class.java)
+            )
         } catch (_: Exception) {
-            "Falha ao verificar atualizações no GitHub."
         }
     }
 }
