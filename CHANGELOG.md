@@ -1,5 +1,11 @@
 Histórico de Versões — CalcFlutuante
 
+v1.0.3
+- Novo ícone adaptativo detalhado inspirado no tema Saturno Órbita.
+- Alça de redimensionamento isolada no canto inferior direito e borda inferior dedicada, evitando toques acidentais nas teclas.
+- Separação de cores entre teclas de operadores (+, −, ×, ÷), igual (=) e ações (C, %, apagar).
+- Botão de voltar com seta na barra superior das telas Cores e Sobre, e lista limpa com ícones sem contorno de botão na tela Sobre.
+
 v1.0.2
 - Atualização interna no aplicativo: download e instalação de novas versões realizados diretamente dentro do CalcFlutuante, com acompanhamento de progresso e acionamento automático do instalador Android, sem abrir o navegador.
 - Menu superior simplificado: remoção da opção duplicada "Atualizações" no menu de três pontos, mantendo acesso direto a "Cores" e "Sobre".
