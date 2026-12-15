@@ -44,6 +44,72 @@ object CalculatorThemeRepository {
     private const val KEY_ACCENT = "theme_key_accent"
     private const val KEY_ACCENT_TEXT = "theme_key_accent_text"
 
+    val backgroundSwatches: List<Color> = listOf(
+        Color(0xFF000000),
+        Color(0xFF1A1D24),
+        Color(0xFF162133),
+        Color(0xFF10221E),
+        Color(0xFF231932),
+        Color(0xFF251E19),
+        Color(0xFFF0F2F6),
+        Color(0xFFFFFFFF)
+    )
+
+    val displaySwatches: List<Color> = listOf(
+        Color(0xFF000000),
+        Color(0xFF12141A),
+        Color(0xFF23303D),
+        Color(0xFF0A1714),
+        Color(0xFF122C39),
+        Color(0xFFFFFFFF),
+        Color(0xFFFFF8E7),
+        Color(0xFFEAF7EE)
+    )
+
+    val numberKeySwatches: List<Color> = listOf(
+        Color(0xFF121418),
+        Color(0xFF282D38),
+        Color(0xFF394756),
+        Color(0xFF1E3F66),
+        Color(0xFF1A3F36),
+        Color(0xFF34294F),
+        Color(0xFFFFFFFF),
+        Color(0xFFE6E9EF)
+    )
+
+    val functionKeySwatches: List<Color> = listOf(
+        Color(0xFF252F3E),
+        Color(0xFF56606E),
+        Color(0xFFD5DCE4),
+        Color(0xFF335975),
+        Color(0xFF155E4B),
+        Color(0xFF5A254B),
+        Color(0xFF6E5A4F),
+        Color(0xFFEBD9FA)
+    )
+
+    val operatorKeySwatches: List<Color> = listOf(
+        Color(0xFF1A6BFF),
+        Color(0xFF0097A7),
+        Color(0xFF00C875),
+        Color(0xFFFFA000),
+        Color(0xFFFF5700),
+        Color(0xFFFF1744),
+        Color(0xFF8E5BFF),
+        Color(0xFF52B700)
+    )
+
+    val accentKeySwatches: List<Color> = listOf(
+        Color(0xFF1A6BFF),
+        Color(0xFF0D8A6A),
+        Color(0xFF00C875),
+        Color(0xFFD9A441),
+        Color(0xFFE53935),
+        Color(0xFFFF006E),
+        Color(0xFF8E5BFF),
+        Color(0xFF162133)
+    )
+
     val presets: List<CalculatorThemePreset> = listOf(
         CalculatorThemePreset(
             id = "saturno_orbita",
@@ -64,26 +130,8 @@ object CalculatorThemeRepository {
             )
         ),
         CalculatorThemePreset(
-            id = "amoled",
-            name = "AMOLED",
-            config = CalculatorThemeConfig(
-                background = Color(0xFF000000),
-                header = Color(0xFF0A0A0A),
-                display = Color(0xFF000000),
-                displayText = Color(0xFFFFFFFF),
-                keyNumber = Color(0xFF121212),
-                keyNumberText = Color(0xFFFFFFFF),
-                keyFunction = Color(0xFF1E1E1E),
-                keyFunctionText = Color(0xFF80CBC4),
-                keyOperator = Color(0xFF16202A),
-                keyOperatorText = Color(0xFF64B5F6),
-                keyAccent = Color(0xFF00C853),
-                keyAccentText = Color(0xFF000000)
-            )
-        ),
-        CalculatorThemePreset(
-            id = "escuro_classico",
-            name = "Escuro Clássico",
+            id = "grafite",
+            name = "Grafite",
             config = CalculatorThemeConfig(
                 background = Color(0xFF1A1D24),
                 header = Color(0xFF14171D),
@@ -91,29 +139,47 @@ object CalculatorThemeRepository {
                 displayText = Color(0xFFF4F6FA),
                 keyNumber = Color(0xFF282D38),
                 keyNumberText = Color(0xFFF4F6FA),
-                keyFunction = Color(0xFF3E3548),
-                keyFunctionText = Color(0xFFCE93D8),
-                keyOperator = Color(0xFF343B4A),
-                keyOperatorText = Color(0xFF64B5F6),
-                keyAccent = Color(0xFF1E88E5),
+                keyFunction = Color(0xFF252F3E),
+                keyFunctionText = Color(0xFFF4F6FA),
+                keyOperator = Color(0xFF1A6BFF),
+                keyOperatorText = Color(0xFFFFFFFF),
+                keyAccent = Color(0xFF1A6BFF),
                 keyAccentText = Color(0xFFFFFFFF)
             )
         ),
         CalculatorThemePreset(
-            id = "claro_minimal",
-            name = "Claro Minimal",
+            id = "amoled",
+            name = "AMOLED",
             config = CalculatorThemeConfig(
-                background = Color(0xFFF5F6F8),
-                header = Color(0xFFEBEEF2),
+                background = Color(0xFF000000),
+                header = Color(0xFF000000),
+                display = Color(0xFF000000),
+                displayText = Color(0xFFFFFFFF),
+                keyNumber = Color(0xFF121418),
+                keyNumberText = Color(0xFFFFFFFF),
+                keyFunction = Color(0xFF252F3E),
+                keyFunctionText = Color(0xFFFFFFFF),
+                keyOperator = Color(0xFF00C875),
+                keyOperatorText = Color(0xFF000000),
+                keyAccent = Color(0xFF00C875),
+                keyAccentText = Color(0xFF000000)
+            )
+        ),
+        CalculatorThemePreset(
+            id = "claro",
+            name = "Claro",
+            config = CalculatorThemeConfig(
+                background = Color(0xFFF0F2F6),
+                header = Color(0xFFE6E9EF),
                 display = Color(0xFFFFFFFF),
                 displayText = Color(0xFF181C22),
                 keyNumber = Color(0xFFE6E9EF),
                 keyNumberText = Color(0xFF181C22),
-                keyFunction = Color(0xFFE8DCE6),
-                keyFunctionText = Color(0xFF6A1B9A),
-                keyOperator = Color(0xFFD6DFEC),
-                keyOperatorText = Color(0xFF1565C0),
-                keyAccent = Color(0xFF1976D2),
+                keyFunction = Color(0xFFD5DCE4),
+                keyFunctionText = Color(0xFF181C22),
+                keyOperator = Color(0xFF1A6BFF),
+                keyOperatorText = Color(0xFFFFFFFF),
+                keyAccent = Color(0xFF1A6BFF),
                 keyAccentText = Color(0xFFFFFFFF)
             )
         ),
@@ -125,27 +191,45 @@ object CalculatorThemeRepository {
                 header = Color(0xFF0C1A17),
                 display = Color(0xFF0A1714),
                 displayText = Color(0xFFE6F4F1),
-                keyNumber = Color(0xFF1A352F),
+                keyNumber = Color(0xFF1A3F36),
                 keyNumberText = Color(0xFFE6F4F1),
-                keyFunction = Color(0xFF2E4035),
-                keyFunctionText = Color(0xFFA5D6A7),
-                keyOperator = Color(0xFF244A41),
-                keyOperatorText = Color(0xFF69F0AE),
-                keyAccent = Color(0xFF00BFA5),
-                keyAccentText = Color(0xFF071915)
+                keyFunction = Color(0xFF155E4B),
+                keyFunctionText = Color(0xFFE6F4F1),
+                keyOperator = Color(0xFF00C875),
+                keyOperatorText = Color(0xFF071915),
+                keyAccent = Color(0xFF0D8A6A),
+                keyAccentText = Color(0xFFFFFFFF)
+            )
+        ),
+        CalculatorThemePreset(
+            id = "ambar",
+            name = "Âmbar",
+            config = CalculatorThemeConfig(
+                background = Color(0xFF251E19),
+                header = Color(0xFF1D1713),
+                display = Color(0xFF1A1410),
+                displayText = Color(0xFFFFF8E7),
+                keyNumber = Color(0xFF342A23),
+                keyNumberText = Color(0xFFFFF8E7),
+                keyFunction = Color(0xFF6E5A4F),
+                keyFunctionText = Color(0xFFFFF8E7),
+                keyOperator = Color(0xFFFFA000),
+                keyOperatorText = Color(0xFF1B140E),
+                keyAccent = Color(0xFFD9A441),
+                keyAccentText = Color(0xFF1B140E)
             )
         )
     )
 
     fun loadTransparency(context: Context): Float {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getFloat(KEY_TRANSPARENCY, 0.04f).coerceIn(0f, 0.85f)
+        return prefs.getFloat(KEY_TRANSPARENCY, 0.04f).coerceIn(0f, 1f)
     }
 
     fun saveTransparency(context: Context, transparency: Float) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putFloat(KEY_TRANSPARENCY, transparency.coerceIn(0f, 0.85f))
+            .putFloat(KEY_TRANSPARENCY, transparency.coerceIn(0f, 1f))
             .apply()
     }
 

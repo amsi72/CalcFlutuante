@@ -72,7 +72,7 @@ class FloatingCalculatorService : Service(),
     private val downloadingUpdateState = mutableStateOf(false)
     private val downloadProgressState = mutableIntStateOf(0)
     private val updateFeedbackState = mutableStateOf<String?>(null)
-    private val autoCheckEnabledState = mutableStateOf(false)
+    private val autoUpdateEnabledState = mutableStateOf(true)
     private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
 
     private var savedWidth = 0
@@ -97,7 +97,7 @@ class FloatingCalculatorService : Service(),
 
         transparencyState.floatValue = CalculatorThemeRepository.loadTransparency(this)
         themeState.value = CalculatorThemeRepository.loadTheme(this)
-        autoCheckEnabledState.value = UpdateChecker.isAutoCheckEnabled(this)
+        autoUpdateEnabledState.value = UpdateChecker.isAutoCheckEnabled(this)
 
         createNotificationChannel()
         startForegroundNotification()
@@ -207,11 +207,12 @@ class FloatingCalculatorService : Service(),
                     val downloadingUpdate by downloadingUpdateState
                     val downloadProgress by downloadProgressState
                     val updateFeedback by updateFeedbackState
-                    val autoCheckEnabled by autoCheckEnabledState
+                    val autoUpdateEnabled by autoUpdateEnabledState
+                    val themeConfig by themeState
 
-                    LaunchedEffect(autoCheckEnabled) {
-                        if (autoCheckEnabled && UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
-                            UpdateChecker.markAutoChecked(this@FloatingCalculatorService)
+                    LaunchedEffect(autoUpdateEnabled) {
+                        if (autoUpdateEnabled && UpdateChecker.shouldAutoCheck(service)) {
+                            UpdateChecker.markAutoChecked(service)
                             when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
                                 is UpdateCheckResult.Available -> {
                                     availableUpdateState.value = res.info
@@ -220,7 +221,6 @@ class FloatingCalculatorService : Service(),
                             }
                         }
                     }
-                    val themeConfig by themeState
 
                     FloatingCalculatorContent(
                         state = calcState,
@@ -264,10 +264,10 @@ class FloatingCalculatorService : Service(),
                         downloadingUpdate = downloadingUpdate,
                         downloadProgress = downloadProgress,
                         updateFeedback = updateFeedback,
-                        autoCheckEnabled = autoCheckEnabled,
-                        onAutoCheckChange = { enabled ->
-                            autoCheckEnabledState.value = enabled
-                            UpdateChecker.setAutoCheckEnabled(this@FloatingCalculatorService, enabled)
+                        autoUpdateEnabled = autoUpdateEnabled,
+                        onAutoUpdateEnabledChange = { enabled ->
+                            autoUpdateEnabledState.value = enabled
+                            UpdateChecker.setAutoCheckEnabled(service, enabled)
                         },
                         onCheckUpdate = {
                             if (!checkingUpdateState.value && !downloadingUpdateState.value) {
@@ -298,14 +298,14 @@ class FloatingCalculatorService : Service(),
                                     downloadProgressState.intValue = 0
                                     updateFeedbackState.value = "Baixando v${info.latestVersion}..."
                                     val downloadResult = UpdateChecker.downloadApk(
-                                        context = this@FloatingCalculatorService,
+                                        context = service,
                                         info = info,
                                         onProgress = { pct -> downloadProgressState.intValue = pct }
                                     )
                                     downloadingUpdateState.value = false
                                     downloadResult.fold(
                                         onSuccess = { apkFile ->
-                                            when (val installRes = UpdateChecker.installApk(this@FloatingCalculatorService, apkFile)) {
+                                            when (val installRes = UpdateChecker.installApk(service, apkFile)) {
                                                 is ApkInstallResult.Started -> {
                                                     updateFeedbackState.value = "Instalador iniciado para v${info.latestVersion}."
                                                 }
@@ -426,7 +426,7 @@ class FloatingCalculatorService : Service(),
     }
 
     private fun updateTransparency(value: Float) {
-        val clamped = value.coerceIn(0f, 0.85f)
+        val clamped = value.coerceIn(0f, 1f)
         if (abs(clamped - transparencyState.floatValue) < 0.005f) return
         transparencyState.floatValue = clamped
         if (windowParams.alpha != 1f) {
@@ -453,7 +453,7 @@ class FloatingCalculatorService : Service(),
     }
 
     private fun openPrivacyPolicy() {
-        val privacyUrl = "https://amsi72.github.io/CalcFlutuante/privacy.html"
+        val privacyUrl = "https://github.com/amsi72/CalcFlutuante/blob/main/PRIVACY.md"
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

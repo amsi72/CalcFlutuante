@@ -140,14 +140,22 @@ private fun MainScreen() {
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(id = R.mipmap.ic_launcher),
-                contentDescription = stringResource(R.string.app_name),
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier = Modifier
                     .size(88.dp)
                     .clip(RoundedCornerShape(28.dp))
-            )
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                Color(0xFF7AA2FF)
+                            )
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "=", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+            }
 
             Spacer(modifier = Modifier.height(18.dp))
             Text(
