@@ -64,7 +64,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -78,7 +77,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
 
 private val CloseButtonRed = Color(0xFFE53935)
 
@@ -495,6 +493,7 @@ fun FloatingCalculatorContent(
                         onOpenPrivacyPolicy = onOpenPrivacyPolicy,
                         onReportFeedback = onReportFeedback,
                         onDrag = onDrag,
+                        onMinimize = onMinimize,
                         onDismiss = { activePanel = ActiveOverlayPanel.NONE }
                     )
                 }
@@ -987,18 +986,11 @@ private fun AboutPanel(
     onOpenPrivacyPolicy: () -> Unit,
     onReportFeedback: () -> Unit,
     onDrag: (dx: Float, dy: Float) -> Unit,
+    onMinimize: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val formattedVersion = remember(context) { context.formatAppVersionNameAndCode() }
-    val appIconBitmap = remember(context) {
-        runCatching {
-            context.packageManager
-                .getApplicationIcon(context.packageName)
-                .toBitmap(width = 192, height = 192)
-                .asImageBitmap()
-        }.getOrNull()
-    }
     val headerContentColor = contrastContentColor(themeConfig.header)
     val contentColor = contrastContentColor(themeConfig.background)
     val secondaryTextColor = contentColor.copy(alpha = 0.78f)
@@ -1062,16 +1054,32 @@ private fun AboutPanel(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(28.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Voltar para a calculadora",
-                    tint = headerContentColor,
-                    modifier = Modifier.size(18.dp)
-                )
+                IconButton(
+                    onClick = onMinimize,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = "Minimizar",
+                        tint = headerContentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar para a calculadora",
+                        tint = headerContentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 
@@ -1090,23 +1098,12 @@ private fun AboutPanel(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (appIconBitmap != null) {
-                    Image(
-                        bitmap = appIconBitmap,
-                        contentDescription = "Logo do CalcFlutuante",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_calculator_tile),
-                        contentDescription = "Logo do CalcFlutuante",
-                        tint = themeConfig.keyAccent,
-                        modifier = Modifier.size(56.dp)
-                    )
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.ic_about_logo),
+                    contentDescription = "Logo do CalcFlutuante",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(92.dp)
+                )
                 Text(
                     text = "CalcFlutuante",
                     color = contentColor,
@@ -1122,7 +1119,7 @@ private fun AboutPanel(
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 AboutActionRow(
-                    label = "Contribuir no GitHub",
+                    label = "GitHub",
                     textColor = contentColor,
                     iconTint = secondaryTextColor,
                     onClick = onOpenGitHub,
