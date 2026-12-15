@@ -31,6 +31,11 @@ data class VersionHistoryEntry(
     val notes: List<String>
 )
 
+private data class LocalizedText(
+    val en: String,
+    val es: String
+)
+
 sealed interface UpdateCheckResult {
     data object UpToDate : UpdateCheckResult
     data class Available(val info: UpdateInfo) : UpdateCheckResult
@@ -58,6 +63,50 @@ object UpdateChecker {
     private const val KEY_AUTO_CHECK_ENABLED = "auto_check_enabled"
     private const val KEY_HISTORY_CACHE_PREFIX = "version_history_cache_"
     private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+
+    private val versionHeaderRegex = Regex(
+        pattern = """^#{0,3}\s*(v\d+(?:\.\d+)+)\s*$""",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    private val knownHistoryTranslations: Map<String, LocalizedText> = mapOf(
+        "Botão de fechar (X) na tela Sobre e histórico de versões expansível carregado dinamicamente do GitHub." to LocalizedText(
+            en = "Close button (X) on the About screen and collapsible version history loaded dynamically from GitHub.",
+            es = "Botón de cerrar (X) en la pantalla Acerca de e historial de versiones desplegable cargado dinámicamente desde GitHub."
+        ),
+        "Botão exclusivo na barra superior da calculadora para expandir ao máximo ou restaurar tamanho e posição originais." to LocalizedText(
+            en = "Dedicated button on the calculator top bar to expand to maximum size or restore original size and position.",
+            es = "Botón exclusivo en la barra superior de la calculadora para expandir al máximo o restaurar tamaño y posición originales."
+        ),
+        "Opção Alterar idioma (Português, Inglês e Espanhol) e ícones correspondentes no menu de três pontos." to LocalizedText(
+            en = "Change language option (Portuguese, English, and Spanish) and matching icons in the three-dot menu.",
+            es = "Opción Cambiar idioma (Portugués, Inglés y Español) e iconos correspondientes en el menú de tres puntos."
+        ),
+        "Substituição da logo no topo da tela Sobre pelo ícone estilizado do aplicativo e exibição dinâmica de versão com código." to LocalizedText(
+            en = "Replaced the top logo on the About screen with the stylized app icon and dynamic version with build code.",
+            es = "Sustitución del logotipo superior en Acerca de por el icono estilizado de la app y versión dinámica con código."
+        ),
+        "Inclusão da Política de Privacidade pronta para GitHub e acesso direto pela tela Sobre, além do rodapé de créditos Amsi72." to LocalizedText(
+            en = "Added GitHub-ready Privacy Policy with direct access from the About screen and Amsi72 credits footer.",
+            es = "Inclusión de la Política de Privacidad lista para GitHub con acceso directo desde Acerca de y pie de créditos Amsi72."
+        ),
+        "Remoção do botão \"Concluir e voltar ao teclado\" e do controle de opacidade de dentro da tela Cores." to LocalizedText(
+            en = "Removed the \"Done and back to keypad\" button and opacity slider from inside the Colors screen.",
+            es = "Eliminación del botón \"Listo y volver al teclado\" y del control de opacidad dentro de la pantalla Colores."
+        ),
+        "Retorno do seletor de transparência discreto exclusivamente para a barra superior da tela principal, com transparência total das teclas preservando a legibilidade." to LocalizedText(
+            en = "Moved the compact transparency slider exclusively to the main top bar, with full key transparency preserving readability.",
+            es = "Retorno del selector discreto de transparencia exclusivamente a la barra superior principal, con transparencia total de teclas."
+        ),
+        "Inclusão do tema AMOLED e personalização em tempo real por grupo (Fundo da janela, Display, Teclas numéricas, Teclas de função, Operadores e Tecla igual)." to LocalizedText(
+            en = "Added AMOLED theme and real-time per-group color customization (Window background, Display, Number, Function, Operator, and Equals keys).",
+            es = "Inclusión del tema AMOLED y personalización en tiempo real por grupo (Fondo, Pantalla, Teclas numéricas, de función, Operadores e Igual)."
+        ),
+        "Atualização interna direta no aplicativo com verificação automática diária opcional (seletor \"Verificação automática\") e verificação manual mantida na tela Sobre." to LocalizedText(
+            en = "Direct in-app updates with optional daily automatic check toggle and manual update check on the About screen.",
+            es = "Actualización interna directa con verificación automática diaria opcional y búsqueda manual en Acerca de."
+        )
+    )
 
     fun isAutoCheckEnabled(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -197,11 +246,10 @@ object UpdateChecker {
         val entries = mutableListOf<VersionHistoryEntry>()
         var currentVersion: String? = null
         val currentNotes = mutableListOf<String>()
-        val versionRegex = Regex("^#{0,3}\s*(v\d+(?:\.\d+)+)\s*$", RegexOption.IGNORE_CASE)
 
         markdown.lines().forEach { rawLine ->
             val line = rawLine.trim()
-            val match = versionRegex.matchEntire(line)
+            val match = versionHeaderRegex.matchEntire(line)
             if (match != null) {
                 val prevVer = currentVersion
                 if (prevVer != null && currentNotes.isNotEmpty()) {
@@ -244,49 +292,12 @@ object UpdateChecker {
 
     private fun translateHistoryLine(line: String, language: AppLanguage): String {
         if (language == AppLanguage.PT) return line
-        val knownTranslations: Map<String, Pair<String, String>> = mapOf(
-            "Botão de fechar (X) na tela Sobre e histórico de versões expansível carregado dinamicamente do GitHub." to Pair(
-                "Close button (X) on the About screen and collapsible version history loaded dynamically from GitHub.",
-                "Botón de cerrar (X) en la pantalla Acerca de e historial de versiones desplegable cargado dinámicamente desde GitHub."
-            ),
-            "Botão exclusivo na barra superior da calculadora para expandir ao máximo ou restaurar tamanho e posição originais." to Pair(
-                "Dedicated button on the calculator top bar to expand to maximum size or restore original size and position.",
-                "Botón exclusivo en la barra superior de la calculadora para expandir al máximo o restaurar tamaño y posición originales."
-            ),
-            "Opção Alterar idioma (Português, Inglês e Espanhol) e ícones correspondentes no menu de três pontos." to Pair(
-                "Change language option (Portuguese, English, and Spanish) and matching icons in the three-dot menu.",
-                "Opción Cambiar idioma (Portugués, Inglés y Español) e iconos correspondientes en el menú de tres puntos."
-            ),
-            "Substituição da logo no topo da tela Sobre pelo ícone estilizado do aplicativo e exibição dinâmica de versão com código." to Pair(
-                "Replaced the top logo on the About screen with the stylized app icon and dynamic version with build code.",
-                "Sustitución del logotipo superior en Acerca de por el icono estilizado de la app y versión dinámica con código."
-            ),
-            "Inclusão da Política de Privacidade pronta para GitHub e acesso direto pela tela Sobre, além do rodapé de créditos Amsi72." to Pair(
-                "Added GitHub-ready Privacy Policy with direct access from the About screen and Amsi72 credits footer.",
-                "Inclusión de la Política de Privacidad lista para GitHub con acceso directo desde Acerca de y pie de créditos Amsi72."
-            ),
-            "Remoção do botão "Concluir e voltar ao teclado" e do controle de opacidade de dentro da tela Cores." to Pair(
-                "Removed the "Done and back to keypad" button and opacity slider from inside the Colors screen.",
-                "Eliminación del botón "Listo y volver al teclado" y del control de opacidad dentro de la pantalla Colores."
-            ),
-            "Retorno do seletor de transparência discreto exclusivamente para a barra superior da tela principal, com transparência total das teclas preservando a legibilidade." to Pair(
-                "Moved the compact transparency slider exclusively to the main top bar, with full key transparency preserving readability.",
-                "Retorno del selector discreto de transparencia exclusivamente a la barra superior principal, con transparencia total de teclas."
-            ),
-            "Inclusão do tema AMOLED e personalização em tempo real por grupo (Fundo da janela, Display, Teclas numéricas, Teclas de função, Operadores e Tecla igual)." to Pair(
-                "Added AMOLED theme and real-time per-group color customization (Window background, Display, Number, Function, Operator, and Equals keys).",
-                "Inclusión del tema AMOLED y personalización en tiempo real por grupo (Fondo, Pantalla, Teclas numéricas, de función, Operadores e Igual)."
-            ),
-            "Atualização interna direta no aplicativo com verificação automática diária opcional (seletor "Verificação automática") e verificação manual mantida na tela Sobre." to Pair(
-                "Direct in-app updates with optional daily automatic check toggle and manual update check on the About screen.",
-                "Actualización interna directa con verificación automática diaria opcional y búsqueda manual en Acerca de."
-            )
-        )
-        val exact = knownTranslations[line]
-        if (exact != null) {
-            return if (language == AppLanguage.EN) exact.first else exact.second
+        val exact = knownHistoryTranslations[line] ?: return line
+        return when (language) {
+            AppLanguage.EN -> exact.en
+            AppLanguage.ES -> exact.es
+            AppLanguage.PT -> line
         }
-        return line
     }
 
     fun defaultVersionHistory(language: AppLanguage): List<VersionHistoryEntry> = when (language) {
