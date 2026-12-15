@@ -72,6 +72,7 @@ class FloatingCalculatorService : Service(),
     private val downloadingUpdateState = mutableStateOf(false)
     private val downloadProgressState = mutableIntStateOf(0)
     private val updateFeedbackState = mutableStateOf<String?>(null)
+    private val autoUpdateEnabledState = mutableStateOf(true)
     private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
 
     private var savedWidth = 0
@@ -96,6 +97,7 @@ class FloatingCalculatorService : Service(),
 
         transparencyState.floatValue = CalculatorThemeRepository.loadTransparency(this)
         themeState.value = CalculatorThemeRepository.loadTheme(this)
+        autoUpdateEnabledState.value = UpdateChecker.isAutoCheckEnabled(this)
 
         createNotificationChannel()
         startForegroundNotification()
@@ -205,6 +207,7 @@ class FloatingCalculatorService : Service(),
                     val downloadingUpdate by downloadingUpdateState
                     val downloadProgress by downloadProgressState
                     val updateFeedback by updateFeedbackState
+                    val autoUpdateEnabled by autoUpdateEnabledState
 
                     LaunchedEffect(Unit) {
                         if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
@@ -261,6 +264,11 @@ class FloatingCalculatorService : Service(),
                         downloadingUpdate = downloadingUpdate,
                         downloadProgress = downloadProgress,
                         updateFeedback = updateFeedback,
+                        autoUpdateEnabled = autoUpdateEnabled,
+                        onToggleAutoUpdate = { enabled ->
+                            autoUpdateEnabledState.value = enabled
+                            UpdateChecker.setAutoCheckEnabled(this@FloatingCalculatorService, enabled)
+                        },
                         onCheckUpdate = {
                             if (!checkingUpdateState.value && !downloadingUpdateState.value) {
                                 scope.launch {
@@ -318,6 +326,7 @@ class FloatingCalculatorService : Service(),
                         },
                         onDismissUpdate = { availableUpdateState.value = null },
                         onOpenGitHub = { openGitHubRepo() },
+                        onOpenPrivacyPolicy = { openPrivacyPolicy() },
                         onReportFeedback = { openFeedbackEmail() },
                         onTransparencyChange = ::updateTransparency,
                         onThemeChange = ::updateTheme
@@ -436,6 +445,17 @@ class FloatingCalculatorService : Service(),
         val repoUrl = "https://github.com/amsi72/CalcFlutuante"
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun openPrivacyPolicy() {
+        val privacyUrl = "https://github.com/amsi72/CalcFlutuante/blob/main/PRIVACY.md"
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)

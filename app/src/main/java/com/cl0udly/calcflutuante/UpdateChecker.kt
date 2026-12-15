@@ -46,9 +46,21 @@ object UpdateChecker {
         "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases"
     private const val PREFS_NAME = "calcflutuante_update_prefs"
     private const val KEY_LAST_AUTO_CHECK_MS = "last_auto_check_ms"
-    private const val AUTO_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+    private const val KEY_AUTO_CHECK_ENABLED = "auto_check_enabled"
+    private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+
+    fun isAutoCheckEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_AUTO_CHECK_ENABLED, true)
+    }
+
+    fun setAutoCheckEnabled(context: Context, enabled: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_AUTO_CHECK_ENABLED, enabled).apply()
+    }
 
     fun shouldAutoCheck(context: Context): Boolean {
+        if (!isAutoCheckEnabled(context)) return false
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val last = prefs.getLong(KEY_LAST_AUTO_CHECK_MS, 0L)
         return (System.currentTimeMillis() - last) >= AUTO_CHECK_INTERVAL_MS
