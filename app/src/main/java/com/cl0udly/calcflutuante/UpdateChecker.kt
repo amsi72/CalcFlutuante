@@ -1,13 +1,18 @@
 package com.cl0udly.calcflutuante
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -48,6 +53,13 @@ sealed interface ApkInstallResult {
     data class Error(val message: String) : ApkInstallResult
 }
 
+sealed interface UpdateInstallEvent {
+    data object PendingUserConfirmation : UpdateInstallEvent
+    data object Success : UpdateInstallEvent
+    data object Cancelled : UpdateInstallEvent
+    data class Error(val message: String) : UpdateInstallEvent
+}
+
 object UpdateChecker {
 
     private const val REPO_OWNER = "amsi72"
@@ -63,6 +75,51 @@ object UpdateChecker {
     private const val KEY_AUTO_CHECK_ENABLED = "auto_check_enabled"
     private const val KEY_HISTORY_CACHE_PREFIX = "version_history_cache_"
     private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+
+    private val _installEvents = MutableSharedFlow<UpdateInstallEvent>(extraBufferCapacity = 8)
+    val installEvents: SharedFlow<UpdateInstallEvent> = _installEvents.asSharedFlow()
+
+    internal fun emitInstallEvent(event: UpdateInstallEvent) {
+        _installEvents.tryEmit(event)
+    }
+
+    fun canRequestPackageInstalls(context: Context): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
+    }
+
+    fun requestInstallPermission(context: Context): Boolean {
+        if (canRequestPackageInstalls(context)) return true
+        return try {
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(permIntent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun cleanupCachedUpdates(context: Context) {
+        runCatching {
+            val updatesDir = File(context.cacheDir, "updates")
+            if (updatesDir.exists() && updatesDir.isDirectory) {
+                updatesDir.listFiles()?.forEach { file ->
+                    runCatching { file.delete() }
+                }
+            }
+        }
+    }
+
+    fun findCachedValidApk(context: Context, info: UpdateInfo): File? {
+        val candidate = File(File(context.cacheDir, "updates"), "CalcFlutuante-v${info.latestVersion}.apk")
+        if (!candidate.exists() || !candidate.isFile || candidate.length() <= 0L) return null
+        return if (isValidAppUpdateApk(context, candidate)) candidate else null
+    }
 
     private val versionHeaderRegex = Regex(
         pattern = """^#{0,3}\s*(v\d+(?:\.\d+)+)\s*$""",
@@ -459,6 +516,7 @@ object UpdateChecker {
             ?: return@withContext Result.failure(IllegalStateException("APK indisponível na release."))
 
         var connection: HttpURLConnection? = null
+        var apkFile: File? = null
         try {
             var currentUrl = downloadUrl
             var redirects = 0
@@ -478,7 +536,7 @@ object UpdateChecker {
                     if (location.isNullOrBlank()) {
                         return@withContext Result.failure(IllegalStateException("Redirecionamento inválido."))
                     }
-                    currentUrl = location
+                    currentUrl = URL(URL(currentUrl), location).toString()
                     redirects++
                 } else {
                     connection = conn
@@ -496,16 +554,17 @@ object UpdateChecker {
             }
 
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            updatesDir.listFiles()?.forEach { it.delete() }
-            val apkFile = File(updatesDir, "CalcFlutuante-v${info.latestVersion}.apk")
+            updatesDir.listFiles()?.forEach { runCatching { it.delete() } }
+            val targetFile = File(updatesDir, "CalcFlutuante-v${info.latestVersion}.apk")
+            apkFile = targetFile
 
             val totalBytes = activeConn.contentLengthLong
             var downloadedBytes = 0L
             var lastReported = -1
 
             activeConn.inputStream.use { input ->
-                FileOutputStream(apkFile).use { output ->
-                    val buffer = ByteArray(8192)
+                FileOutputStream(targetFile).use { output ->
+                    val buffer = ByteArray(16384)
                     while (true) {
                         val read = input.read(buffer)
                         if (read == -1) break
@@ -523,56 +582,135 @@ object UpdateChecker {
                 }
             }
 
-            if (!apkFile.exists() || apkFile.length() == 0L) {
+            if (!targetFile.exists() || targetFile.length() == 0L) {
+                runCatching { targetFile.delete() }
                 return@withContext Result.failure(IllegalStateException("Arquivo APK vazio."))
             }
 
-            Result.success(apkFile)
+            Result.success(targetFile)
         } catch (e: Exception) {
+            apkFile?.let { runCatching { it.delete() } }
             Result.failure(e)
         } finally {
             connection?.disconnect()
         }
     }
 
-    fun installApk(
+    suspend fun installApk(
         context: Context,
         apkFile: File,
         language: AppLanguage = AppLanguage.PT
-    ): ApkInstallResult {
+    ): ApkInstallResult = withContext(Dispatchers.IO) {
         val strings = AppLocalization.strings(language)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) {
-            return try {
-                val permIntent = Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}")
-                ).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(permIntent)
+        if (!canRequestPackageInstalls(context)) {
+            val opened = withContext(Dispatchers.Main) {
+                requestInstallPermission(context)
+            }
+            return@withContext if (opened) {
                 ApkInstallResult.PermissionRequired
-            } catch (_: Exception) {
+            } else {
                 ApkInstallResult.Error(strings.unknownSourcesPermissionRequired)
             }
         }
 
-        return try {
-            val contentUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apkFile
-            )
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(contentUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (!apkFile.exists() || !apkFile.isFile || apkFile.length() <= 0L) {
+            return@withContext ApkInstallResult.Error(strings.invalidUpdatePackageError)
+        }
+
+        if (!isValidAppUpdateApk(context, apkFile)) {
+            runCatching { apkFile.delete() }
+            return@withContext ApkInstallResult.Error(strings.invalidUpdatePackageError)
+        }
+
+        val packageInstaller = context.packageManager.packageInstaller
+        runCatching {
+            packageInstaller.mySessions.forEach { stale ->
+                runCatching { packageInstaller.abandonSession(stale.sessionId) }
             }
-            context.startActivity(installIntent)
+        }
+
+        val apkLength = apkFile.length()
+        val params = PackageInstaller.SessionParams(
+            PackageInstaller.SessionParams.MODE_FULL_INSTALL
+        ).apply {
+            setAppPackageName(context.packageName)
+            setSize(apkLength)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setPackageSource(PackageInstaller.PACKAGE_SOURCE_OTHER)
+            }
+        }
+
+        var sessionId = -1
+        var session: PackageInstaller.Session? = null
+        var committed = false
+
+        try {
+            sessionId = packageInstaller.createSession(params)
+            session = packageInstaller.openSession(sessionId)
+
+            session.openWrite("calcflutuante_update.apk", 0L, apkLength).use { out ->
+                apkFile.inputStream().use { input ->
+                    val buffer = ByteArray(16384)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        out.write(buffer, 0, read)
+                    }
+                }
+                session.fsync(out)
+            }
+
+            val callbackIntent = Intent(context, UpdateInstallReceiver::class.java).apply {
+                action = UpdateInstallReceiver.ACTION_INSTALL_RESULT
+                putExtra(UpdateInstallReceiver.EXTRA_SESSION_ID, sessionId)
+            }
+            val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val statusPendingIntent = PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                callbackIntent,
+                pendingFlags
+            )
+
+            session.commit(statusPendingIntent.intentSender)
+            committed = true
             ApkInstallResult.Started
+        } catch (_: SecurityException) {
+            ApkInstallResult.Error(strings.unknownSourcesPermissionRequired)
         } catch (_: Exception) {
             ApkInstallResult.Error(strings.installerOpenError)
+        } finally {
+            if (!committed) {
+                runCatching { session?.abandon() }
+                if (sessionId >= 0) {
+                    runCatching { packageInstaller.abandonSession(sessionId) }
+                }
+            }
+            runCatching { session?.close() }
+        }
+    }
+
+    private fun isValidAppUpdateApk(context: Context, apkFile: File): Boolean {
+        return try {
+            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageArchiveInfo(
+                    apkFile.absolutePath,
+                    PackageManager.PackageInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+            }
+            archiveInfo != null && archiveInfo.packageName == context.packageName
+        } catch (_: Exception) {
+            false
         }
     }
 

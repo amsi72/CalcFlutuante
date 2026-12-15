@@ -71,6 +71,7 @@ class FloatingCalculatorService : Service(),
     private val availableUpdateState = mutableStateOf<UpdateInfo?>(null)
     private val checkingUpdateState = mutableStateOf(false)
     private val downloadingUpdateState = mutableStateOf(false)
+    private val installingUpdateState = mutableStateOf(false)
     private val downloadProgressState = mutableIntStateOf(0)
     private val updateFeedbackState = mutableStateOf<String?>(null)
     private val autoUpdateEnabledState = mutableStateOf(true)
@@ -220,6 +221,7 @@ class FloatingCalculatorService : Service(),
                     val availableUpdate by availableUpdateState
                     val checkingUpdate by checkingUpdateState
                     val downloadingUpdate by downloadingUpdateState
+                    val installingUpdate by installingUpdateState
                     val downloadProgress by downloadProgressState
                     val updateFeedback by updateFeedbackState
                     val autoUpdateEnabled by autoUpdateEnabledState
@@ -236,6 +238,41 @@ class FloatingCalculatorService : Service(),
                                 }
                                 else -> Unit
                             }
+                        }
+                    }
+
+                    LaunchedEffect(Unit) {
+                        UpdateChecker.installEvents.collect { event ->
+                            val currentStrings = AppLocalization.strings(languageState.value)
+                            when (event) {
+                                is UpdateInstallEvent.PendingUserConfirmation -> {
+                                    installingUpdateState.value = false
+                                    updateFeedbackState.value = currentStrings.confirmUpdatePrompt
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !minimizedState.value) {
+                                        minimizeWindow()
+                                    }
+                                }
+                                is UpdateInstallEvent.Success -> {
+                                    installingUpdateState.value = false
+                                    availableUpdateState.value = null
+                                    updateFeedbackState.value = currentStrings.updateInstalledSuccess
+                                }
+                                is UpdateInstallEvent.Cancelled -> {
+                                    installingUpdateState.value = false
+                                    updateFeedbackState.value = currentStrings.updateInstallCancelled
+                                }
+                                is UpdateInstallEvent.Error -> {
+                                    installingUpdateState.value = false
+                                    updateFeedbackState.value = event.message
+                                }
+                            }
+                        }
+                    }
+
+                    LaunchedEffect(installingUpdate) {
+                        if (installingUpdate) {
+                            delay(30_000L)
+                            installingUpdateState.value = false
                         }
                     }
 
@@ -290,7 +327,7 @@ class FloatingCalculatorService : Service(),
                             UpdateChecker.setAutoCheckEnabled(service, enabled)
                         },
                         onCheckUpdate = {
-                            if (!checkingUpdateState.value && !downloadingUpdateState.value) {
+                            if (!checkingUpdateState.value && !downloadingUpdateState.value && !installingUpdateState.value) {
                                 scope.launch {
                                     val currentStrings = AppLocalization.strings(languageState.value)
                                     checkingUpdateState.value = true
@@ -319,39 +356,60 @@ class FloatingCalculatorService : Service(),
                             }
                         },
                         onInstallUpdate = { info ->
-                            if (!downloadingUpdateState.value) {
+                            if (!downloadingUpdateState.value && !installingUpdateState.value) {
                                 scope.launch {
                                     val currentStrings = AppLocalization.strings(languageState.value)
-                                    downloadingUpdateState.value = true
-                                    downloadProgressState.intValue = 0
-                                    updateFeedbackState.value = String.format(
-                                        currentStrings.downloadingFeedbackFormat,
-                                        info.latestVersion
-                                    )
-                                    val downloadResult = UpdateChecker.downloadApk(
-                                        context = service,
-                                        info = info,
-                                        onProgress = { pct -> downloadProgressState.intValue = pct }
-                                    )
-                                    downloadingUpdateState.value = false
-                                    downloadResult.fold(
+                                    if (!UpdateChecker.canRequestPackageInstalls(service)) {
+                                        UpdateChecker.requestInstallPermission(service)
+                                        updateFeedbackState.value = currentStrings.unknownSourcesPermissionRequired
+                                        return@launch
+                                    }
+
+                                    val cachedApk = UpdateChecker.findCachedValidApk(service, info)
+                                    val apkResult = if (cachedApk != null) {
+                                        Result.success(cachedApk)
+                                    } else {
+                                        downloadingUpdateState.value = true
+                                        downloadProgressState.intValue = 0
+                                        updateFeedbackState.value = String.format(
+                                            currentStrings.downloadingFeedbackFormat,
+                                            info.latestVersion
+                                        )
+                                        val res = UpdateChecker.downloadApk(
+                                            context = service,
+                                            info = info,
+                                            onProgress = { pct -> downloadProgressState.intValue = pct }
+                                        )
+                                        downloadingUpdateState.value = false
+                                        res
+                                    }
+
+                                    apkResult.fold(
                                         onSuccess = { apkFile ->
+                                            installingUpdateState.value = true
+                                            updateFeedbackState.value = String.format(
+                                                currentStrings.installingUpdateFormat,
+                                                info.latestVersion
+                                            )
                                             when (val installRes = UpdateChecker.installApk(service, apkFile, languageState.value)) {
                                                 is ApkInstallResult.Started -> {
                                                     updateFeedbackState.value = String.format(
-                                                        currentStrings.installerStartedFormat,
+                                                        currentStrings.installingUpdateFormat,
                                                         info.latestVersion
                                                     )
                                                 }
                                                 is ApkInstallResult.PermissionRequired -> {
+                                                    installingUpdateState.value = false
                                                     updateFeedbackState.value = currentStrings.unknownSourcesPermissionRequired
                                                 }
                                                 is ApkInstallResult.Error -> {
+                                                    installingUpdateState.value = false
                                                     updateFeedbackState.value = installRes.message
                                                 }
                                             }
                                         },
                                         onFailure = { err ->
+                                            installingUpdateState.value = false
                                             updateFeedbackState.value = err.message ?: currentStrings.downloadFailedError
                                         }
                                     )
