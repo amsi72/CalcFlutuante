@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,8 +75,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,7 +115,6 @@ fun FloatingCalculatorContent(
     state: CalcState,
     themeConfig: CalculatorThemeConfig,
     language: AppLanguage,
-    systemDarkTheme: Boolean,
     transparency: Float,
     minimized: Boolean,
     isMaximized: Boolean,
@@ -157,27 +158,18 @@ fun FloatingCalculatorContent(
     val clampedTransparency = transparency.coerceIn(0f, 1f)
     val windowAlpha = (1f - clampedTransparency).coerceIn(0f, 1f)
     val keyAlpha = windowAlpha
-    val isFullTransparency = keyAlpha <= 0.12f
-    val adaptiveTransparentColor = if (systemDarkTheme) Color.White else Color(0xFF111318)
-    val adaptiveShadowColor = if (systemDarkTheme) {
-        Color.Black.copy(alpha = 0.78f)
-    } else {
-        Color.White.copy(alpha = 0.82f)
-    }
-    val adaptiveTextShadow = if (isFullTransparency) {
-        Shadow(
-            color = adaptiveShadowColor,
-            offset = Offset(0f, 1f),
-            blurRadius = 6f
-        )
+    val isTransparentKeys = keyAlpha <= 0.15f
+    val darkBackgroundBehind = isSystemInDarkTheme()
+    val transparentKeyFillColor = if (darkBackgroundBehind) Color.White else Color.Black
+    val transparentKeyOutlineColor = if (isTransparentKeys) {
+        if (darkBackgroundBehind) Color.Black else Color.White
     } else {
         null
     }
-    val effectiveDisplayTextColor = if (isFullTransparency) adaptiveTransparentColor else themeConfig.displayText
-    val effectiveNumberTextColor = if (isFullTransparency) adaptiveTransparentColor else themeConfig.keyNumberText
-    val effectiveFunctionTextColor = if (isFullTransparency) adaptiveTransparentColor else themeConfig.keyFunctionText
-    val effectiveOperatorTextColor = if (isFullTransparency) adaptiveTransparentColor else themeConfig.keyOperatorText
-    val effectiveAccentTextColor = if (isFullTransparency) adaptiveTransparentColor else themeConfig.keyAccentText
+    val effectiveNumberTextColor = if (isTransparentKeys) transparentKeyFillColor else themeConfig.keyNumberText
+    val effectiveFunctionTextColor = if (isTransparentKeys) transparentKeyFillColor else themeConfig.keyFunctionText
+    val effectiveOperatorTextColor = if (isTransparentKeys) transparentKeyFillColor else themeConfig.keyOperatorText
+    val effectiveAccentTextColor = if (isTransparentKeys) transparentKeyFillColor else themeConfig.keyAccentText
     val headerAlpha = windowAlpha.coerceAtLeast(0.88f)
     val headerContentColor = contrastContentColor(themeConfig.header)
     val backgroundContentColor = contrastContentColor(themeConfig.background)
@@ -371,10 +363,9 @@ fun FloatingCalculatorContent(
                                     state.history.forEach { item ->
                                         Text(
                                             text = item.expression,
-                                            color = effectiveDisplayTextColor.copy(alpha = if (isFullTransparency) 0.85f else 0.65f),
+                                            color = themeConfig.displayText.copy(alpha = 0.65f),
                                             fontSize = 11.sp,
                                             fontFamily = FontFamily.Monospace,
-                                            style = TextStyle(shadow = adaptiveTextShadow),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .clickable { onSelectHistoryItem(item) }
@@ -391,7 +382,7 @@ fun FloatingCalculatorContent(
                                         Icon(
                                             imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
                                             contentDescription = strings.copyResult,
-                                            tint = effectiveDisplayTextColor.copy(alpha = if (isFullTransparency) 0.90f else 0.70f),
+                                            tint = themeConfig.displayText.copy(alpha = 0.70f),
                                             modifier = Modifier.size(14.dp)
                                         )
                                     }
@@ -403,7 +394,7 @@ fun FloatingCalculatorContent(
                                         Icon(
                                             imageVector = Icons.Default.DeleteSweep,
                                             contentDescription = strings.clearHistory,
-                                            tint = effectiveDisplayTextColor.copy(alpha = if (isFullTransparency) 0.90f else 0.70f),
+                                            tint = themeConfig.displayText.copy(alpha = 0.70f),
                                             modifier = Modifier.size(14.dp)
                                         )
                                     }
@@ -413,10 +404,9 @@ fun FloatingCalculatorContent(
                             if (state.expression.isNotEmpty()) {
                                 Text(
                                     text = state.expression,
-                                    color = effectiveDisplayTextColor.copy(alpha = if (isFullTransparency) 0.88f else 0.75f),
+                                    color = themeConfig.displayText.copy(alpha = 0.75f),
                                     fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    style = TextStyle(shadow = adaptiveTextShadow),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.End,
@@ -426,8 +416,7 @@ fun FloatingCalculatorContent(
 
                             AutoSizingDisplayText(
                                 text = state.display,
-                                color = effectiveDisplayTextColor,
-                                textShadow = adaptiveTextShadow,
+                                color = themeConfig.displayText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
@@ -447,8 +436,8 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("C", themeConfig.keyFunction, effectiveFunctionTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f), onClear)
-                                CalcKey("%", themeConfig.keyFunction, effectiveFunctionTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f), onPercent)
+                                CalcKey("C", themeConfig.keyFunction, effectiveFunctionTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor, onClear)
+                                CalcKey("%", themeConfig.keyFunction, effectiveFunctionTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor, onPercent)
                                 Button(
                                     onClick = onBackspace,
                                     modifier = Modifier
@@ -465,26 +454,15 @@ fun FloatingCalculatorContent(
                                         contentColor = effectiveFunctionTextColor
                                     )
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        if (isFullTransparency) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.Backspace,
-                                                contentDescription = null,
-                                                tint = adaptiveShadowColor,
-                                                modifier = Modifier
-                                                    .offset(y = 1.dp)
-                                                    .size(19.dp)
-                                            )
-                                        }
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.Backspace,
-                                            contentDescription = strings.backspace,
-                                            tint = effectiveFunctionTextColor,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                    OutlinedVectorIcon(
+                                        imageVector = Icons.AutoMirrored.Filled.Backspace,
+                                        contentDescription = strings.backspace,
+                                        tint = effectiveFunctionTextColor,
+                                        outlineColor = transparentKeyOutlineColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
-                                CalcKey("÷", themeConfig.keyOperator, effectiveOperatorTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) {
+                                CalcKey("÷", themeConfig.keyOperator, effectiveOperatorTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) {
                                     onOperator(Operator.DIVIDE)
                                 }
                             }
@@ -495,10 +473,10 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("7", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('7') }
-                                CalcKey("8", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('8') }
-                                CalcKey("9", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('9') }
-                                CalcKey("×", themeConfig.keyOperator, effectiveOperatorTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) {
+                                CalcKey("7", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('7') }
+                                CalcKey("8", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('8') }
+                                CalcKey("9", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('9') }
+                                CalcKey("×", themeConfig.keyOperator, effectiveOperatorTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) {
                                     onOperator(Operator.MULTIPLY)
                                 }
                             }
@@ -509,10 +487,10 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("4", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('4') }
-                                CalcKey("5", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('5') }
-                                CalcKey("6", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('6') }
-                                CalcKey("−", themeConfig.keyOperator, effectiveOperatorTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) {
+                                CalcKey("4", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('4') }
+                                CalcKey("5", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('5') }
+                                CalcKey("6", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('6') }
+                                CalcKey("−", themeConfig.keyOperator, effectiveOperatorTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) {
                                     onOperator(Operator.SUBTRACT)
                                 }
                             }
@@ -523,10 +501,10 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("1", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('1') }
-                                CalcKey("2", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('2') }
-                                CalcKey("3", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('3') }
-                                CalcKey("+", themeConfig.keyOperator, effectiveOperatorTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) {
+                                CalcKey("1", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('1') }
+                                CalcKey("2", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('2') }
+                                CalcKey("3", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('3') }
+                                CalcKey("+", themeConfig.keyOperator, effectiveOperatorTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) {
                                     onOperator(Operator.ADD)
                                 }
                             }
@@ -537,10 +515,10 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("±", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f), onToggleSign)
-                                CalcKey("0", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f)) { onDigit('0') }
-                                CalcKey(".", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f), onDecimal)
-                                CalcKey("=", themeConfig.keyAccent, effectiveAccentTextColor, keyAlpha, adaptiveTextShadow, Modifier.weight(1f), onEquals)
+                                CalcKey("±", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor, onToggleSign)
+                                CalcKey("0", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor) { onDigit('0') }
+                                CalcKey(".", themeConfig.keyNumber, effectiveNumberTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor, onDecimal)
+                                CalcKey("=", themeConfig.keyAccent, effectiveAccentTextColor, keyAlpha, Modifier.weight(1f), transparentKeyOutlineColor, onEquals)
                             }
                         }
                     }
@@ -808,58 +786,54 @@ private fun CompactOpacitySlider(
     modifier: Modifier = Modifier
 ) {
     val clamped = opacity.coerceIn(0f, 1f)
+    val currentOnOpacityChange by rememberUpdatedState(onOpacityChange)
+
     BoxWithConstraints(
-        modifier = modifier.height(24.dp),
+        modifier = modifier
+            .height(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        val canDrag = maxWidth >= 56.dp
-        val canvasModifier = Modifier
-            .widthIn(max = 120.dp)
-            .fillMaxWidth()
-            .height(22.dp)
-            .pointerInput(canDrag) {
-                detectTapGestures { offset ->
-                    if (!canDrag) {
-                        onOpacityChange(1f)
-                    } else {
-                        val thumbPx = 6.dp.toPx()
-                        val usableWidth = (size.width - 2f * thumbPx).coerceAtLeast(1f)
-                        val fraction = ((offset.x - thumbPx) / usableWidth).coerceIn(0f, 1f)
-                        onOpacityChange(fraction)
+        val isCompactTapOnly = maxWidth < 72.dp
+        val gestureModifier = if (isCompactTapOnly) {
+            Modifier
+                .widthIn(min = 16.dp, max = 120.dp)
+                .fillMaxWidth()
+                .height(22.dp)
+                .pointerInput(true) {
+                    detectTapGestures {
+                        currentOnOpacityChange(1f)
                     }
                 }
-            }
-            .then(
-                if (canDrag) {
-                    Modifier.pointerInput(true) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val thumbPx = 6.dp.toPx()
-                            val usableWidth = (size.width - 2f * thumbPx).coerceAtLeast(1f)
-                            val fraction = ((change.position.x - thumbPx) / usableWidth).coerceIn(0f, 1f)
-                            onOpacityChange(fraction)
-                        }
+        } else {
+            Modifier
+                .widthIn(min = 64.dp, max = 120.dp)
+                .fillMaxWidth()
+                .height(22.dp)
+                .pointerInput(false) {
+                    detectTapGestures { offset ->
+                        val fraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        currentOnOpacityChange(fraction)
                     }
-                } else {
-                    Modifier
                 }
-            )
+                .pointerInput(false) {
+                    detectHorizontalDragGestures { change, _ ->
+                        change.consume()
+                        val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        currentOnOpacityChange(fraction)
+                    }
+                }
+        }
 
-        Canvas(modifier = canvasModifier) {
-            val maxRadius = (size.width / 2f).coerceAtLeast(2f)
-            val thumbRadius = minOf(6.dp.toPx(), maxRadius)
+        Canvas(modifier = gestureModifier) {
+            val maxAllowedRadius = (size.width / 2f).coerceAtLeast(1f)
+            val thumbRadius = 6.dp.toPx().coerceAtMost(maxAllowedRadius)
             val trackStart = thumbRadius
             val trackEnd = (size.width - thumbRadius).coerceAtLeast(trackStart)
             val centerY = size.height / 2f
-            val hasTrack = (trackEnd - trackStart) >= 4.dp.toPx()
-            val thumbX = if (hasTrack) {
-                trackStart + (trackEnd - trackStart) * clamped
-            } else {
-                size.width / 2f
-            }
+            val thumbX = trackStart + (trackEnd - trackStart) * clamped
             val strokeWidth = 3.dp.toPx()
 
-            if (hasTrack) {
+            if (trackEnd > trackStart) {
                 drawLine(
                     color = inactiveColor,
                     start = Offset(trackStart, centerY),
@@ -880,7 +854,7 @@ private fun CompactOpacitySlider(
                 radius = thumbRadius,
                 center = Offset(thumbX, centerY)
             )
-            val innerRadius = (thumbRadius - 1.7.dp.toPx()).coerceAtLeast(1f)
+            val innerRadius = (thumbRadius - 1.7.dp.toPx()).coerceAtLeast(0.5f)
             drawCircle(
                 color = activeColor,
                 radius = innerRadius,
@@ -895,7 +869,6 @@ private fun AutoSizingDisplayText(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
-    textShadow: Shadow? = null,
     minFontSizeSp: Float = 20f,
     maxFontSizeSp: Float = 42f
 ) {
@@ -978,7 +951,6 @@ private fun AutoSizingDisplayText(
                 lineHeight = (fittedFontSizeSp * 1.1f).sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                style = TextStyle(shadow = textShadow),
                 maxLines = 1,
                 softWrap = false,
                 textAlign = TextAlign.End
@@ -993,10 +965,11 @@ private fun CalcKey(
     bgColor: Color,
     textColor: Color,
     keyAlpha: Float,
-    textShadow: Shadow? = null,
     modifier: Modifier = Modifier,
+    outlineColor: Color? = null,
     onClick: () -> Unit
 ) {
+    val strokeWidthPx = with(LocalDensity.current) { 3.2.dp.toPx() }
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxHeight(),
@@ -1011,12 +984,69 @@ private fun CalcKey(
             contentColor = textColor
         )
     ) {
-        Text(
-            text = label,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = TextStyle(shadow = textShadow),
-            maxLines = 1
+        Box(contentAlignment = Alignment.Center) {
+            if (outlineColor != null) {
+                Text(
+                    text = label,
+                    style = TextStyle(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = outlineColor,
+                        drawStyle = Stroke(
+                            width = strokeWidthPx,
+                            join = StrokeJoin.Round
+                        )
+                    ),
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = label,
+                color = textColor,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutlinedVectorIcon(
+    imageVector: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    outlineColor: Color?,
+    modifier: Modifier = Modifier
+) {
+    Box(contentAlignment = Alignment.Center) {
+        if (outlineColor != null) {
+            val offsets = remember {
+                listOf(
+                    -1.2f to 0f,
+                    1.2f to 0f,
+                    0f to -1.2f,
+                    0f to 1.2f,
+                    -0.9f to -0.9f,
+                    0.9f to -0.9f,
+                    -0.9f to 0.9f,
+                    0.9f to 0.9f
+                )
+            }
+            offsets.forEach { (dx, dy) ->
+                Icon(
+                    imageVector = imageVector,
+                    contentDescription = null,
+                    tint = outlineColor,
+                    modifier = modifier.offset(x = dx.dp, y = dy.dp)
+                )
+            }
+        }
+        Icon(
+            imageVector = imageVector,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier
         )
     }
 }

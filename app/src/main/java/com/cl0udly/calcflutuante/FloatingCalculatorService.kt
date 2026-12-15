@@ -76,7 +76,6 @@ class FloatingCalculatorService : Service(),
     private val autoUpdateEnabledState = mutableStateOf(true)
     private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
     private val languageState = mutableStateOf(AppLanguage.PT)
-    private val systemDarkThemeState = mutableStateOf(true)
 
     private var savedWidth = 0
     private var savedHeight = 0
@@ -106,7 +105,6 @@ class FloatingCalculatorService : Service(),
         themeState.value = CalculatorThemeRepository.loadTheme(this)
         autoUpdateEnabledState.value = UpdateChecker.isAutoCheckEnabled(this)
         languageState.value = AppLocalization.loadLanguage(this)
-        systemDarkThemeState.value = isNightModeActive(resources.configuration)
 
         createNotificationChannel()
         startForegroundNotification()
@@ -137,7 +135,6 @@ class FloatingCalculatorService : Service(),
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        systemDarkThemeState.value = isNightModeActive(newConfig)
         val view = overlayView ?: return
         if (isMaximizedState.value && !minimizedState.value) {
             windowParams.x = 0
@@ -228,7 +225,6 @@ class FloatingCalculatorService : Service(),
                     val autoUpdateEnabled by autoUpdateEnabledState
                     val themeConfig by themeState
                     val language by languageState
-                    val systemDarkTheme by systemDarkThemeState
                     val strings = remember(language) { AppLocalization.strings(language) }
 
                     LaunchedEffect(autoUpdateEnabled) {
@@ -247,7 +243,6 @@ class FloatingCalculatorService : Service(),
                         state = calcState,
                         themeConfig = themeConfig,
                         language = language,
-                        systemDarkTheme = systemDarkTheme,
                         transparency = transparency,
                         minimized = minimized,
                         isMaximized = isMaximized,
@@ -508,9 +503,8 @@ class FloatingCalculatorService : Service(),
 
     private fun updateTransparency(value: Float) {
         val clamped = value.coerceIn(0f, 1f)
+        if (clamped != 0f && clamped != 1f && abs(clamped - transparencyState.floatValue) < 0.005f) return
         if (clamped == transparencyState.floatValue) return
-        val isEndpoint = clamped == 0f || clamped == 1f
-        if (!isEndpoint && abs(clamped - transparencyState.floatValue) < 0.005f) return
         transparencyState.floatValue = clamped
         if (windowParams.alpha != 1f) {
             windowParams.alpha = 1f
@@ -591,11 +585,6 @@ class FloatingCalculatorService : Service(),
     private fun screenHeight(): Int = resources.displayMetrics.heightPixels
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun isNightModeActive(config: Configuration): Boolean {
-        val nightModeFlags = config.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        return nightModeFlags == Configuration.UI_MODE_NIGHT_YES
-    }
 
     private fun createNotificationChannel() {
         val manager = getSystemService(NotificationManager::class.java)
