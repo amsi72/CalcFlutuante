@@ -2,6 +2,7 @@ package com.cl0udly.calcflutuante
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +64,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val CloseButtonRed = Color(0xFFE53935)
+private val DeveloperBlue = Color(0xFF4C8BF5)
 
 private enum class ActiveOverlayPanel {
     NONE,
@@ -83,6 +87,24 @@ private fun contrastContentColor(background: Color): Color {
         Color(0xFF1B242B)
     } else {
         Color(0xFFF4F6FA)
+    }
+}
+
+private fun deriveHeaderColor(background: Color): Color {
+    return if (background.luminance() > 0.5f) {
+        Color(
+            red = (background.red * 0.94f).coerceIn(0f, 1f),
+            green = (background.green * 0.94f).coerceIn(0f, 1f),
+            blue = (background.blue * 0.94f).coerceIn(0f, 1f),
+            alpha = 1f
+        )
+    } else {
+        Color(
+            red = (background.red * 0.80f).coerceIn(0f, 1f),
+            green = (background.green * 0.80f).coerceIn(0f, 1f),
+            blue = (background.blue * 0.80f).coerceIn(0f, 1f),
+            alpha = 1f
+        )
     }
 }
 
@@ -360,8 +382,8 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("C", themeConfig.keyFunction, themeConfig.keyFunctionText, Modifier.weight(1f), onClear)
-                                CalcKey("%", themeConfig.keyFunction, themeConfig.keyFunctionText, Modifier.weight(1f), onPercent)
+                                CalcKey("C", themeConfig.keyFunction.copy(alpha = windowAlpha), themeConfig.keyFunctionText, Modifier.weight(1f), onClear)
+                                CalcKey("%", themeConfig.keyFunction.copy(alpha = windowAlpha), themeConfig.keyFunctionText, Modifier.weight(1f), onPercent)
                                 Button(
                                     onClick = onBackspace,
                                     modifier = Modifier
@@ -370,7 +392,7 @@ fun FloatingCalculatorContent(
                                     shape = RoundedCornerShape(10.dp),
                                     contentPadding = PaddingValues(0.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = themeConfig.keyFunction,
+                                        containerColor = themeConfig.keyFunction.copy(alpha = windowAlpha),
                                         contentColor = themeConfig.keyFunctionText
                                     )
                                 ) {
@@ -380,7 +402,7 @@ fun FloatingCalculatorContent(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                CalcKey("÷", themeConfig.keyOperator, themeConfig.keyOperatorText, Modifier.weight(1f)) {
+                                CalcKey("÷", themeConfig.keyOperator.copy(alpha = windowAlpha), themeConfig.keyOperatorText, Modifier.weight(1f)) {
                                     onOperator(Operator.DIVIDE)
                                 }
                             }
@@ -392,10 +414,10 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("7", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('7') }
-                                CalcKey("8", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('8') }
-                                CalcKey("9", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('9') }
-                                CalcKey("×", themeConfig.keyOperator, themeConfig.keyOperatorText, Modifier.weight(1f)) {
+                                CalcKey("7", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('7') }
+                                CalcKey("8", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('8') }
+                                CalcKey("9", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('9') }
+                                CalcKey("×", themeConfig.keyOperator.copy(alpha = windowAlpha), themeConfig.keyOperatorText, Modifier.weight(1f)) {
                                     onOperator(Operator.MULTIPLY)
                                 }
                             }
@@ -407,10 +429,10 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("4", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('4') }
-                                CalcKey("5", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('5') }
-                                CalcKey("6", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('6') }
-                                CalcKey("−", themeConfig.keyOperator, themeConfig.keyOperatorText, Modifier.weight(1f)) {
+                                CalcKey("4", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('4') }
+                                CalcKey("5", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('5') }
+                                CalcKey("6", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('6') }
+                                CalcKey("−", themeConfig.keyOperator.copy(alpha = windowAlpha), themeConfig.keyOperatorText, Modifier.weight(1f)) {
                                     onOperator(Operator.SUBTRACT)
                                 }
                             }
@@ -422,10 +444,10 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("1", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('1') }
-                                CalcKey("2", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('2') }
-                                CalcKey("3", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('3') }
-                                CalcKey("+", themeConfig.keyOperator, themeConfig.keyOperatorText, Modifier.weight(1f)) {
+                                CalcKey("1", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('1') }
+                                CalcKey("2", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('2') }
+                                CalcKey("3", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('3') }
+                                CalcKey("+", themeConfig.keyOperator.copy(alpha = windowAlpha), themeConfig.keyOperatorText, Modifier.weight(1f)) {
                                     onOperator(Operator.ADD)
                                 }
                             }
@@ -437,10 +459,10 @@ fun FloatingCalculatorContent(
                                     .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CalcKey("±", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f), onToggleSign)
-                                CalcKey("0", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('0') }
-                                CalcKey(".", themeConfig.keyNumber, themeConfig.keyNumberText, Modifier.weight(1f), onDecimal)
-                                CalcKey("=", themeConfig.keyAccent, themeConfig.keyAccentText, Modifier.weight(1f), onEquals)
+                                CalcKey("±", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f), onToggleSign)
+                                CalcKey("0", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f)) { onDigit('0') }
+                                CalcKey(".", themeConfig.keyNumber.copy(alpha = windowAlpha), themeConfig.keyNumberText, Modifier.weight(1f), onDecimal)
+                                CalcKey("=", themeConfig.keyAccent.copy(alpha = windowAlpha), themeConfig.keyAccentText, Modifier.weight(1f), onEquals)
                             }
                         }
                     }
@@ -680,52 +702,147 @@ private fun ThemeAndOpacityPanel(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Temas predefinidos:",
+                text = "Paletas prontas",
                 color = contentColor,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
-            CalculatorThemeRepository.presets.forEach { preset ->
-                val config = preset.config
-                val selected = config == currentTheme
-                val presetTextColor = contrastContentColor(config.background)
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSelectTheme(config) },
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(
-                        width = if (selected) 2.dp else 1.dp,
-                        color = if (selected) config.keyAccent else contentColor.copy(alpha = 0.30f)
-                    ),
-                    color = config.background
-                ) {
-                    Row(
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CalculatorThemeRepository.presets.forEach { preset ->
+                    val config = preset.config
+                    val selected = config == currentTheme
+                    val chipTextColor = contrastContentColor(config.background)
+                    Surface(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = preset.name,
-                            color = presetTextColor,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelectTheme(config) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = config.background,
+                        border = BorderStroke(
+                            width = if (selected) 2.dp else 1.dp,
+                            color = if (selected) config.keyAccent else contentColor.copy(alpha = 0.28f)
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(config.display))
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(config.keyOperator))
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(config.keyFunction))
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(config.keyAccent))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(config.keyOperator)
+                            )
+                            Text(
+                                text = preset.name,
+                                color = chipTextColor,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                 }
             }
+
+            ColorSwatchSection(
+                title = "Fundo da janela",
+                titleColor = contentColor,
+                swatches = CalculatorThemeRepository.backgroundSwatches,
+                selectedColor = currentTheme.background,
+                onSelect = { color ->
+                    onSelectTheme(
+                        currentTheme.copy(
+                            background = color,
+                            header = deriveHeaderColor(color)
+                        )
+                    )
+                }
+            )
+
+            ColorSwatchSection(
+                title = "Display (visor)",
+                titleColor = contentColor,
+                swatches = CalculatorThemeRepository.displaySwatches,
+                selectedColor = currentTheme.display,
+                onSelect = { color ->
+                    onSelectTheme(
+                        currentTheme.copy(
+                            display = color,
+                            displayText = contrastContentColor(color)
+                        )
+                    )
+                }
+            )
+
+            ColorSwatchSection(
+                title = "Teclas numéricas (0–9)",
+                titleColor = contentColor,
+                swatches = CalculatorThemeRepository.keyNumberSwatches,
+                selectedColor = currentTheme.keyNumber,
+                onSelect = { color ->
+                    onSelectTheme(
+                        currentTheme.copy(
+                            keyNumber = color,
+                            keyNumberText = contrastContentColor(color)
+                        )
+                    )
+                }
+            )
+
+            ColorSwatchSection(
+                title = "Teclas de função (C, ⌫, %)",
+                titleColor = contentColor,
+                swatches = CalculatorThemeRepository.keyFunctionSwatches,
+                selectedColor = currentTheme.keyFunction,
+                onSelect = { color ->
+                    onSelectTheme(
+                        currentTheme.copy(
+                            keyFunction = color,
+                            keyFunctionText = contrastContentColor(color)
+                        )
+                    )
+                }
+            )
+
+            ColorSwatchSection(
+                title = "Operadores (+, −, ×, ÷)",
+                titleColor = contentColor,
+                swatches = CalculatorThemeRepository.keyOperatorSwatches,
+                selectedColor = currentTheme.keyOperator,
+                onSelect = { color ->
+                    onSelectTheme(
+                        currentTheme.copy(
+                            keyOperator = color,
+                            keyOperatorText = contrastContentColor(color)
+                        )
+                    )
+                }
+            )
+
+            ColorSwatchSection(
+                title = "Tecla igual (=)",
+                titleColor = contentColor,
+                swatches = CalculatorThemeRepository.keyAccentSwatches,
+                selectedColor = currentTheme.keyAccent,
+                onSelect = { color ->
+                    onSelectTheme(
+                        currentTheme.copy(
+                            keyAccent = color,
+                            keyAccentText = contrastContentColor(color)
+                        )
+                    )
+                }
+            )
 
             HorizontalDivider(color = contentColor.copy(alpha = 0.20f))
 
@@ -742,6 +859,70 @@ private fun ThemeAndOpacityPanel(
                 },
                 valueRange = 0.15f..1.0f
             )
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = currentTheme.keyAccent,
+                    contentColor = currentTheme.keyAccentText
+                )
+            ) {
+                Text(
+                    text = "Concluir e voltar ao teclado",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorSwatchSection(
+    title: String,
+    titleColor: Color,
+    swatches: List<Color>,
+    selectedColor: Color,
+    onSelect: (Color) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            color = titleColor.copy(alpha = 0.88f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            swatches.forEach { swatch ->
+                val isSelected = swatch == selectedColor
+                val borderColor = if (isSelected) {
+                    if (titleColor.luminance() > 0.5f) Color.White else Color(0xFF1B242B)
+                } else {
+                    titleColor.copy(alpha = 0.25f)
+                }
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .border(
+                            width = if (isSelected) 2.5.dp else 1.dp,
+                            color = borderColor,
+                            shape = CircleShape
+                        )
+                        .clickable { onSelect(swatch) }
+                )
+            }
         }
     }
 }
@@ -797,9 +978,10 @@ private fun AboutPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(34.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(themeConfig.header)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 10.dp)
                 .pointerInput(Unit) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
@@ -809,21 +991,15 @@ private fun AboutPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Sobre o CalcFlutuante",
-                    color = headerContentColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "Versão ${BuildConfig.VERSION_NAME}",
-                    fontSize = 11.sp,
-                    color = headerContentColor.copy(alpha = 0.78f)
-                )
-            }
+            Text(
+                text = "Sobre",
+                color = headerContentColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.size(28.dp)
@@ -845,6 +1021,49 @@ private fun AboutPanel(
                 .padding(horizontal = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.amsi72),
+                    contentDescription = "Amsi72",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                )
+                Text(
+                    text = "CalcFlutuante",
+                    color = contentColor,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Versão ${BuildConfig.VERSION_NAME}",
+                    color = secondaryTextColor,
+                    fontSize = 13.sp
+                )
+                Text(
+                    text = "Desenvolvido por Amsi72",
+                    color = DeveloperBlue,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "© 2026 Amsi72.
+Todos os direitos reservados.",
+                    color = secondaryTextColor,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            HorizontalDivider(color = contentColor.copy(alpha = 0.20f))
+
             Text(
                 text = "Calculadora flutuante para Android com janela redimensionável, histórico contínuo e temas personalizáveis.",
                 color = contentColor,
@@ -853,7 +1072,7 @@ private fun AboutPanel(
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 AboutActionRow(
-                    label = "Contribuir no GitHub",
+                    label = "GitHub",
                     textColor = contentColor,
                     iconTint = secondaryTextColor,
                     onClick = onOpenGitHub,
