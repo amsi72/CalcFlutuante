@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -70,8 +71,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -351,16 +355,13 @@ fun FloatingCalculatorContent(
                                 )
                             }
 
-                            Text(
+                            AutoSizingDisplayText(
                                 text = state.display,
                                 color = themeConfig.displayText,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(end = 6.dp, bottom = 2.dp)
                             )
                         }
 
@@ -676,6 +677,101 @@ private fun CompactOpacitySlider(
                 color = activeColor,
                 radius = thumbRadius - 1.7.dp.toPx(),
                 center = Offset(thumbX, centerY)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AutoSizingDisplayText(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    minFontSizeSp: Float = 20f,
+    maxFontSizeSp: Float = 42f
+) {
+    val safeText = text.ifEmpty { "0" }
+    val displayScroll = rememberScrollState()
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    LaunchedEffect(safeText) {
+        displayScroll.scrollTo(displayScroll.maxValue)
+    }
+
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.BottomEnd
+    ) {
+        val availWidthPx = constraints.maxWidth
+        val availHeightPx = constraints.maxHeight
+
+        val fittedFontSizeSp = remember(
+            safeText,
+            availWidthPx,
+            availHeightPx,
+            density.density,
+            density.fontScale
+        ) {
+            if (availWidthPx <= 0 || availHeightPx <= 0) {
+                minFontSizeSp
+            } else {
+                val heightCapSp = with(density) {
+                    (availHeightPx * 0.78f).toSp().value
+                }.coerceIn(minFontSizeSp, maxFontSizeSp)
+
+                val baseStyle = TextStyle(
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+
+                var candidateSp = heightCapSp
+                val initialWidth = textMeasurer.measure(
+                    text = safeText,
+                    style = baseStyle.copy(fontSize = candidateSp.sp),
+                    maxLines = 1,
+                    softWrap = false
+                ).size.width
+
+                if (initialWidth > availWidthPx && initialWidth > 0) {
+                    val ratio = availWidthPx.toFloat() / initialWidth.toFloat()
+                    candidateSp = (candidateSp * ratio * 0.96f)
+                        .coerceIn(minFontSizeSp, heightCapSp)
+
+                    var attempts = 0
+                    while (attempts < 3 && candidateSp > minFontSizeSp) {
+                        val measuredWidth = textMeasurer.measure(
+                            text = safeText,
+                            style = baseStyle.copy(fontSize = candidateSp.sp),
+                            maxLines = 1,
+                            softWrap = false
+                        ).size.width
+                        if (measuredWidth <= availWidthPx) break
+                        candidateSp = (candidateSp - 1.5f).coerceAtLeast(minFontSizeSp)
+                        attempts++
+                    }
+                }
+                candidateSp
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(displayScroll),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(
+                text = safeText,
+                color = color,
+                fontSize = fittedFontSizeSp.sp,
+                lineHeight = (fittedFontSizeSp * 1.1f).sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.End
             )
         }
     }
