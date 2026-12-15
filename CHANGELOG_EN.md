@@ -4,6 +4,7 @@ v1.0.5
 - Close button (X) on the About screen and collapsible version history loaded dynamically from GitHub.
 - Dedicated button on the calculator top bar to expand to maximum size or restore original size and position.
 - Change language option (Portuguese, English, and Spanish) and matching icons in the three-dot menu.
+- Single-tap restore to normal opacity when resized compactly and dynamic contrast for fully transparent keys.
 
 v1.0.4
 - Stylized app logo, dynamic auto-sizing display (20sp–42sp), and version with build code on the About screen.

@@ -4,6 +4,7 @@ v1.0.5
 - Botón de cerrar (X) en la pantalla Acerca de e historial de versiones desplegable cargado dinámicamente desde GitHub.
 - Botón exclusivo en la barra superior de la calculadora para expandir al máximo o restaurar tamaño y posición originales.
 - Opción Cambiar idioma (Portugués, Inglés y Español) e iconos correspondientes en el menú de tres puntos.
+- Restauración del color normal con un toque en el control de opacidad en tamaños compactos y contraste dinámico en teclas transparentes.
 
 v1.0.4
 - Logotipo estilizado de la app, pantalla dinámica ampliada (20sp–42sp) y versión con código en Acerca de.

@@ -82,6 +82,10 @@ object UpdateChecker {
             en = "Change language option (Portuguese, English, and Spanish) and matching icons in the three-dot menu.",
             es = "Opción Cambiar idioma (Portugués, Inglés y Español) e iconos correspondientes en el menú de tres puntos."
         ),
+        "Restauração da cor normal por toque único no slider de opacidade em tamanhos compactos e contraste dinâmico nas teclas transparentes." to LocalizedText(
+            en = "Single-tap restore to normal opacity when resized compactly and dynamic contrast for fully transparent keys.",
+            es = "Restauración del color normal con un toque en el control de opacidad en tamaños compactos y contraste dinámico en teclas transparentes."
+        ),
         "Substituição da logo no topo da tela Sobre pelo ícone estilizado do aplicativo e exibição dinâmica de versão com código." to LocalizedText(
             en = "Replaced the top logo on the About screen with the stylized app icon and dynamic version with build code.",
             es = "Sustitución del logotipo superior en Acerca de por el icono estilizado de la app y versión dinámica con código."
@@ -307,7 +311,8 @@ object UpdateChecker {
                 listOf(
                     "Botão de fechar (X) na tela Sobre e histórico de versões expansível carregado dinamicamente do GitHub.",
                     "Botão exclusivo na barra superior da calculadora para expandir ao máximo ou restaurar tamanho e posição originais.",
-                    "Opção Alterar idioma (Português, Inglês e Espanhol) e ícones correspondentes no menu de três pontos."
+                    "Opção Alterar idioma (Português, Inglês e Espanhol) e ícones correspondentes no menu de três pontos.",
+                    "Restauração da cor normal por toque único no slider de opacidade em tamanhos compactos e contraste dinâmico nas teclas transparentes."
                 )
             ),
             VersionHistoryEntry(
@@ -355,7 +360,8 @@ object UpdateChecker {
                 listOf(
                     "Close button (X) on the About screen and collapsible version history loaded dynamically from GitHub.",
                     "Dedicated button on the calculator top bar to expand to maximum size or restore original size and position.",
-                    "Change language option (Portuguese, English, and Spanish) and matching icons in the three-dot menu."
+                    "Change language option (Portuguese, English, and Spanish) and matching icons in the three-dot menu.",
+                    "Single-tap restore to normal opacity when resized compactly and dynamic contrast for fully transparent keys."
                 )
             ),
             VersionHistoryEntry(
@@ -403,7 +409,8 @@ object UpdateChecker {
                 listOf(
                     "Botón de cerrar (X) en la pantalla Acerca de e historial de versiones desplegable cargado dinámicamente desde GitHub.",
                     "Botón exclusivo en la barra superior de la calculadora para expandir al máximo o restaurar tamaño y posición originales.",
-                    "Opción Cambiar idioma (Portugués, Inglés y Español) e iconos correspondientes en el menú de tres puntos."
+                    "Opción Cambiar idioma (Portugués, Inglés y Español) e iconos correspondientes en el menú de tres puntos.",
+                    "Restauración del color normal con un toque en el control de opacidad en tamaños compactos y contraste dinámico en teclas transparentes."
                 )
             ),
             VersionHistoryEntry(
