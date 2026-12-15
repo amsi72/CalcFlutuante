@@ -2,6 +2,7 @@ package com.cl0udly.calcflutuante
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -212,10 +216,6 @@ fun FloatingCalculatorContent(
     var activePanel by remember { mutableStateOf(ActiveOverlayPanel.NONE) }
     val historyScroll = rememberScrollState()
 
-    LaunchedEffect(state.history.size) {
-        historyScroll.animateScrollTo(historyScroll.maxValue)
-    }
-
     val surfaceAlpha = if (activePanel == ActiveOverlayPanel.NONE) windowAlpha else 0.98f
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -344,97 +344,117 @@ fun FloatingCalculatorContent(
                             }
                         }
 
-                        Column(
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(0.32f)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(themeConfig.display.copy(alpha = windowAlpha))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            val displayInnerHeight = maxHeight
+                            val isCompactDisplay = displayInnerHeight < 72.dp
+                            val actionBtnSize = if (isCompactDisplay) 18.dp else 22.dp
+                            val actionIconSize = if (isCompactDisplay) 13.dp else 14.dp
+                            val exprFontSizeSp = (displayInnerHeight.value * 0.14f).coerceIn(10f, 14f)
+                            val exprLineHeightSp = exprFontSizeSp * 1.15f
+                            val reservedExprHeight = if (state.expression.isNotEmpty()) {
+                                with(LocalDensity.current) { exprLineHeightSp.sp.toDp() } + 2.dp
+                            } else {
+                                0.dp
+                            }
+                            val reservedMainHeight = (displayInnerHeight * 0.48f).coerceAtLeast(24.dp)
+                            val historyMaxHeight = (displayInnerHeight - reservedExprHeight - reservedMainHeight - 2.dp)
+                                .coerceAtLeast(actionBtnSize)
+
+                            LaunchedEffect(state.history.size, historyMaxHeight, historyScroll.maxValue) {
+                                if (historyScroll.maxValue > 0) {
+                                    historyScroll.animateScrollTo(historyScroll.maxValue)
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(vertical = if (isCompactDisplay) 0.dp else 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (isCompactDisplay) 1.dp else 2.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .horizontalScroll(historyScroll),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Top
                                 ) {
-                                    state.history.forEach { item ->
-                                        ContrastOutlinedText(
-                                            text = item.expression,
-                                            color = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.92f else 0.65f),
-                                            outlined = hasTransparency,
-                                            fontSizeSp = 11f,
-                                            fontWeight = FontWeight.Normal,
-                                            fontFamily = FontFamily.Monospace,
-                                            strokeWidthPx = 2.5f,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .clickable { onSelectHistoryItem(item) }
-                                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                                        )
+                                    DisplayHistoryFlow(
+                                        history = state.history,
+                                        textColor = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.92f else 0.65f),
+                                        outlined = hasTransparency,
+                                        scrollState = historyScroll,
+                                        onSelectHistoryItem = onSelectHistoryItem,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(max = historyMaxHeight)
+                                    )
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(start = 4.dp)
+                                    ) {
+                                        IconButton(
+                                            onClick = onCopy,
+                                            modifier = Modifier.size(actionBtnSize)
+                                        ) {
+                                            ContrastOutlinedIcon(
+                                                imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                                contentDescription = strings.copyResult,
+                                                tint = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.95f else 0.70f),
+                                                outlined = hasTransparency,
+                                                iconSize = actionIconSize
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        IconButton(
+                                            onClick = onClearHistory,
+                                            modifier = Modifier.size(actionBtnSize)
+                                        ) {
+                                            ContrastOutlinedIcon(
+                                                imageVector = Icons.Default.DeleteSweep,
+                                                contentDescription = strings.clearHistory,
+                                                tint = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.95f else 0.70f),
+                                                outlined = hasTransparency,
+                                                iconSize = actionIconSize
+                                            )
+                                        }
                                     }
                                 }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = onCopy,
-                                        modifier = Modifier.size(22.dp)
-                                    ) {
-                                        ContrastOutlinedIcon(
-                                            imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                                            contentDescription = strings.copyResult,
-                                            tint = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.95f else 0.70f),
-                                            outlined = hasTransparency,
-                                            iconSize = 14.dp
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    IconButton(
-                                        onClick = onClearHistory,
-                                        modifier = Modifier.size(22.dp)
-                                    ) {
-                                        ContrastOutlinedIcon(
-                                            imageVector = Icons.Default.DeleteSweep,
-                                            contentDescription = strings.clearHistory,
-                                            tint = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.95f else 0.70f),
-                                            outlined = hasTransparency,
-                                            iconSize = 14.dp
-                                        )
-                                    }
+                                if (state.expression.isNotEmpty()) {
+                                    ContrastOutlinedText(
+                                        text = state.expression,
+                                        color = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.95f else 0.75f),
+                                        outlined = hasTransparency,
+                                        fontSizeSp = exprFontSizeSp,
+                                        lineHeightSp = exprLineHeightSp,
+                                        fontWeight = FontWeight.Normal,
+                                        fontFamily = FontFamily.Monospace,
+                                        strokeWidthPx = 2.8f,
+                                        textAlign = TextAlign.End,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(end = 6.dp)
+                                    )
                                 }
-                            }
 
-                            if (state.expression.isNotEmpty()) {
-                                ContrastOutlinedText(
-                                    text = state.expression,
-                                    color = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.95f else 0.75f),
-                                    outlined = hasTransparency,
-                                    fontSizeSp = 12f,
-                                    fontWeight = FontWeight.Normal,
-                                    fontFamily = FontFamily.Monospace,
-                                    strokeWidthPx = 2.8f,
-                                    textAlign = TextAlign.End,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.fillMaxWidth()
+                                AutoSizingDisplayText(
+                                    text = state.display,
+                                    color = effectiveDisplayText,
+                                    hasTransparency = hasTransparency,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                        .padding(end = 6.dp, bottom = if (isCompactDisplay) 0.dp else 2.dp)
                                 )
                             }
-
-                            AutoSizingDisplayText(
-                                text = state.display,
-                                color = effectiveDisplayText,
-                                hasTransparency = hasTransparency,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .padding(end = 6.dp, bottom = 2.dp)
-                            )
                         }
 
                         Column(
@@ -1052,30 +1072,72 @@ private fun ContrastOutlinedIcon(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DisplayHistoryFlow(
+    history: List<HistoryItem>,
+    textColor: Color,
+    outlined: Boolean,
+    scrollState: ScrollState,
+    onSelectHistoryItem: (HistoryItem) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.verticalScroll(scrollState)
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            history.forEach { item ->
+                ContrastOutlinedText(
+                    text = item.expression,
+                    color = textColor,
+                    outlined = outlined,
+                    fontSizeSp = 11f,
+                    lineHeightSp = 13f,
+                    fontWeight = FontWeight.Normal,
+                    fontFamily = FontFamily.Monospace,
+                    strokeWidthPx = 2.5f,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { onSelectHistoryItem(item) }
+                        .padding(horizontal = 3.dp, vertical = 1.dp)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun AutoSizingDisplayText(
     text: String,
     color: Color,
     hasTransparency: Boolean = false,
     modifier: Modifier = Modifier,
-    minFontSizeSp: Float = 20f,
-    maxFontSizeSp: Float = 42f
+    minFontSizeSp: Float = 10f,
+    minWidthFontSizeSp: Float = 20f,
+    maxFontSizeSp: Float = 48f
 ) {
     val safeText = text.ifEmpty { "0" }
     val displayScroll = rememberScrollState()
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
-    LaunchedEffect(safeText) {
-        displayScroll.scrollTo(displayScroll.maxValue)
-    }
-
     BoxWithConstraints(
         modifier = modifier,
         contentAlignment = Alignment.BottomEnd
     ) {
-        val availWidthPx = constraints.maxWidth
-        val availHeightPx = constraints.maxHeight
+        val strokePadPx = if (hasTransparency) 6 else 0
+        val availWidthPx = (constraints.maxWidth - strokePadPx).coerceAtLeast(1)
+        val availHeightPx = (constraints.maxHeight - strokePadPx).coerceAtLeast(1)
+
+        LaunchedEffect(safeText, availWidthPx, displayScroll.maxValue) {
+            if (displayScroll.maxValue > 0) {
+                displayScroll.scrollTo(displayScroll.maxValue)
+            }
+        }
 
         val fittedFontSizeSp = remember(
             safeText,
@@ -1084,49 +1146,83 @@ private fun AutoSizingDisplayText(
             density.density,
             density.fontScale
         ) {
-            if (availWidthPx <= 0 || availHeightPx <= 0) {
-                minFontSizeSp
-            } else {
-                val heightCapSp = with(density) {
-                    (availHeightPx * 0.78f).toSp().value
-                }.coerceIn(minFontSizeSp, maxFontSizeSp)
+            val baseStyle = TextStyle(
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
+            )
 
-                val baseStyle = TextStyle(
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
+            val rawHeightSp = with(density) {
+                (availHeightPx * 0.88f).toSp().value
+            }.coerceIn(minFontSizeSp, maxFontSizeSp)
 
-                var candidateSp = heightCapSp
-                val initialWidth = textMeasurer.measure(
-                    text = safeText,
-                    style = baseStyle.copy(fontSize = candidateSp.sp),
-                    maxLines = 1,
-                    softWrap = false
-                ).size.width
-
-                if (initialWidth > availWidthPx && initialWidth > 0) {
-                    val ratio = availWidthPx.toFloat() / initialWidth.toFloat()
-                    candidateSp = (candidateSp * ratio * 0.96f)
-                        .coerceIn(minFontSizeSp, heightCapSp)
-
-                    var attempts = 0
-                    while (attempts < 3 && candidateSp > minFontSizeSp) {
-                        val measuredWidth = textMeasurer.measure(
-                            text = safeText,
-                            style = baseStyle.copy(fontSize = candidateSp.sp),
-                            maxLines = 1,
-                            softWrap = false
-                        ).size.width
-                        if (measuredWidth <= availWidthPx) break
-                        candidateSp = (candidateSp - 1.5f).coerceAtLeast(minFontSizeSp)
-                        attempts++
-                    }
+            var heightFittedSp = rawHeightSp
+            val heightMeasure = textMeasurer.measure(
+                text = safeText,
+                style = baseStyle.copy(
+                    fontSize = heightFittedSp.sp,
+                    lineHeight = (heightFittedSp * 1.06f).sp
+                ),
+                maxLines = 1,
+                softWrap = false
+            )
+            if (heightMeasure.size.height > availHeightPx && heightMeasure.size.height > 0) {
+                val hRatio = availHeightPx.toFloat() / heightMeasure.size.height.toFloat()
+                heightFittedSp = (heightFittedSp * hRatio * 0.96f)
+                    .coerceIn(minFontSizeSp, maxFontSizeSp)
+                var hAttempts = 0
+                while (hAttempts < 6 && heightFittedSp > minFontSizeSp) {
+                    val mH = textMeasurer.measure(
+                        text = safeText,
+                        style = baseStyle.copy(
+                            fontSize = heightFittedSp.sp,
+                            lineHeight = (heightFittedSp * 1.06f).sp
+                        ),
+                        maxLines = 1,
+                        softWrap = false
+                    ).size.height
+                    if (mH <= availHeightPx) break
+                    heightFittedSp = (heightFittedSp - 1.5f).coerceAtLeast(minFontSizeSp)
+                    hAttempts++
                 }
-                candidateSp
             }
+
+            val effectiveMinWidthSp = minOf(minWidthFontSizeSp, heightFittedSp)
+            var candidateSp = heightFittedSp
+            val initialWidth = textMeasurer.measure(
+                text = safeText,
+                style = baseStyle.copy(
+                    fontSize = candidateSp.sp,
+                    lineHeight = (candidateSp * 1.06f).sp
+                ),
+                maxLines = 1,
+                softWrap = false
+            ).size.width
+
+            if (initialWidth > availWidthPx && initialWidth > 0) {
+                val wRatio = availWidthPx.toFloat() / initialWidth.toFloat()
+                candidateSp = (candidateSp * wRatio * 0.96f)
+                    .coerceIn(effectiveMinWidthSp, heightFittedSp)
+
+                var wAttempts = 0
+                while (wAttempts < 6 && candidateSp > effectiveMinWidthSp) {
+                    val measuredWidth = textMeasurer.measure(
+                        text = safeText,
+                        style = baseStyle.copy(
+                            fontSize = candidateSp.sp,
+                            lineHeight = (candidateSp * 1.06f).sp
+                        ),
+                        maxLines = 1,
+                        softWrap = false
+                    ).size.width
+                    if (measuredWidth <= availWidthPx) break
+                    candidateSp = (candidateSp - 1.5f).coerceAtLeast(effectiveMinWidthSp)
+                    wAttempts++
+                }
+            }
+            candidateSp
         }
 
-        val displayStrokePx = (fittedFontSizeSp * 0.13f).coerceIn(3.2f, 5.8f)
+        val displayStrokePx = (fittedFontSizeSp * 0.13f).coerceIn(2.6f, 5.8f)
 
         Row(
             modifier = Modifier
@@ -1141,7 +1237,7 @@ private fun AutoSizingDisplayText(
                 color = color,
                 outlined = hasTransparency,
                 fontSizeSp = fittedFontSizeSp,
-                lineHeightSp = fittedFontSizeSp * 1.1f,
+                lineHeightSp = fittedFontSizeSp * 1.06f,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 textAlign = TextAlign.End,
