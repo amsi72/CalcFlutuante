@@ -1054,8 +1054,7 @@ private fun AboutPanel(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "© 2026 Amsi72.
-Todos os direitos reservados.",
+                    text = "© 2026 Amsi72.\nTodos os direitos reservados.",
                     color = secondaryTextColor,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center
