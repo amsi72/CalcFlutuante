@@ -78,8 +78,13 @@ object CalculatorEngine {
         )
     }
 
-    fun operator(state: CalcState, operator: Operator): CalcState {
+    fun operator(
+        state: CalcState,
+        operator: Operator,
+        language: AppLanguage = AppLanguage.PT
+    ): CalcState {
         if (state.error) return state
+        val strings = AppLocalization.strings(language)
         val current = parse(state.display)
         val formattedCurrent = format(current)
         var accumulator = state.accumulator
@@ -89,7 +94,7 @@ object CalculatorEngine {
         if (state.pending != null && !state.replaceDisplay) {
             val left = accumulator ?: BigDecimal.ZERO
             val result = calculate(left, current, state.pending)
-                ?: return errorState("Divisão por zero", state.history)
+                ?: return errorState(strings.divisionByZero, strings.errorLabel, state.history)
             val formattedResult = format(result)
             updatedHistory = appendToken(updatedHistory, "${state.pending.symbol} $formattedCurrent", formattedCurrent)
             accumulator = result
@@ -112,8 +117,12 @@ object CalculatorEngine {
         )
     }
 
-    fun equals(state: CalcState): CalcState {
+    fun equals(
+        state: CalcState,
+        language: AppLanguage = AppLanguage.PT
+    ): CalcState {
         if (state.error) return state
+        val strings = AppLocalization.strings(language)
         val current = parse(state.display)
         val formattedCurrent = format(current)
         val operator = state.pending
@@ -135,7 +144,7 @@ object CalculatorEngine {
 
         val accumulator = state.accumulator ?: BigDecimal.ZERO
         val result = calculate(accumulator, current, operator)
-            ?: return errorState("Divisão por zero", state.history)
+            ?: return errorState(strings.divisionByZero, strings.errorLabel, state.history)
         val formattedResult = format(result)
         val exprText = "${format(accumulator)} ${operator.symbol} $formattedCurrent"
         val nextHistory = appendToken(
@@ -207,8 +216,9 @@ object CalculatorEngine {
         return state.copy(display = next, justEvaluated = false)
     }
 
-    fun formatCopyText(state: CalcState): String {
+    fun formatCopyText(state: CalcState, language: AppLanguage = AppLanguage.PT): String {
         if (state.history.isEmpty()) return state.display
+        val strings = AppLocalization.strings(language)
         val current = parse(state.display)
         val formattedCurrent = format(current)
 
@@ -228,7 +238,7 @@ object CalculatorEngine {
         val totalText = if (state.pending != null && !state.replaceDisplay) {
             val left = state.accumulator ?: BigDecimal.ZERO
             val computed = calculate(left, current, state.pending)
-            if (computed != null) format(computed) else "Erro"
+            if (computed != null) format(computed) else strings.errorLabel
         } else if (state.pending != null && state.accumulator != null) {
             format(state.accumulator)
         } else {
@@ -320,8 +330,12 @@ object CalculatorEngine {
         }
     }
 
-    private fun errorState(message: String, history: List<HistoryItem>): CalcState = CalcState(
-        display = "Erro",
+    private fun errorState(
+        message: String,
+        errorLabel: String,
+        history: List<HistoryItem>
+    ): CalcState = CalcState(
+        display = errorLabel,
         expression = message,
         replaceDisplay = true,
         error = true,

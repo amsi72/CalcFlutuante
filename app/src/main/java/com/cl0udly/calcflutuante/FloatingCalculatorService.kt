@@ -66,6 +66,7 @@ class FloatingCalculatorService : Service(),
     private lateinit var windowParams: WindowManager.LayoutParams
 
     private val minimizedState = mutableStateOf(false)
+    private val isMaximizedState = mutableStateOf(false)
     private val transparencyState = mutableFloatStateOf(0f)
     private val availableUpdateState = mutableStateOf<UpdateInfo?>(null)
     private val checkingUpdateState = mutableStateOf(false)
@@ -74,9 +75,14 @@ class FloatingCalculatorService : Service(),
     private val updateFeedbackState = mutableStateOf<String?>(null)
     private val autoUpdateEnabledState = mutableStateOf(true)
     private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
+    private val languageState = mutableStateOf(AppLanguage.PT)
 
     private var savedWidth = 0
     private var savedHeight = 0
+    private var preMaximizeX = 0
+    private var preMaximizeY = 0
+    private var preMaximizeWidth = 0
+    private var preMaximizeHeight = 0
 
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
@@ -98,6 +104,7 @@ class FloatingCalculatorService : Service(),
         transparencyState.floatValue = CalculatorThemeRepository.loadTransparency(this)
         themeState.value = CalculatorThemeRepository.loadTheme(this)
         autoUpdateEnabledState.value = UpdateChecker.isAutoCheckEnabled(this)
+        languageState.value = AppLocalization.loadLanguage(this)
 
         createNotificationChannel()
         startForegroundNotification()
@@ -129,9 +136,16 @@ class FloatingCalculatorService : Service(),
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val view = overlayView ?: return
-        windowParams.width = min(windowParams.width, screenWidth())
-        windowParams.height = min(windowParams.height, screenHeight())
-        clampWindow()
+        if (isMaximizedState.value && !minimizedState.value) {
+            windowParams.x = 0
+            windowParams.y = 0
+            windowParams.width = screenWidth()
+            windowParams.height = screenHeight()
+        } else {
+            windowParams.width = min(windowParams.width, screenWidth())
+            windowParams.height = min(windowParams.height, screenHeight())
+            clampWindow()
+        }
         windowManager.updateViewLayout(view, windowParams)
     }
 
@@ -201,6 +215,7 @@ class FloatingCalculatorService : Service(),
                         service.getSystemService(ClipboardManager::class.java)
                     }
                     val minimized by minimizedState
+                    val isMaximized by isMaximizedState
                     val transparency by transparencyState
                     val availableUpdate by availableUpdateState
                     val checkingUpdate by checkingUpdateState
@@ -209,11 +224,13 @@ class FloatingCalculatorService : Service(),
                     val updateFeedback by updateFeedbackState
                     val autoUpdateEnabled by autoUpdateEnabledState
                     val themeConfig by themeState
+                    val language by languageState
+                    val strings = remember(language) { AppLocalization.strings(language) }
 
                     LaunchedEffect(autoUpdateEnabled) {
                         if (autoUpdateEnabled && UpdateChecker.shouldAutoCheck(service)) {
                             UpdateChecker.markAutoChecked(service)
-                            when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                            when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME, language)) {
                                 is UpdateCheckResult.Available -> {
                                     availableUpdateState.value = res.info
                                 }
@@ -225,13 +242,15 @@ class FloatingCalculatorService : Service(),
                     FloatingCalculatorContent(
                         state = calcState,
                         themeConfig = themeConfig,
+                        language = language,
                         transparency = transparency,
                         minimized = minimized,
+                        isMaximized = isMaximized,
                         copied = copied,
                         onDigit = { calcState = CalculatorEngine.digit(calcState, it) },
                         onDecimal = { calcState = CalculatorEngine.decimal(calcState) },
-                        onOperator = { calcState = CalculatorEngine.operator(calcState, it) },
-                        onEquals = { calcState = CalculatorEngine.equals(calcState) },
+                        onOperator = { calcState = CalculatorEngine.operator(calcState, it, language) },
+                        onEquals = { calcState = CalculatorEngine.equals(calcState, language) },
                         onPercent = { calcState = CalculatorEngine.percent(calcState) },
                         onToggleSign = { calcState = CalculatorEngine.toggleSign(calcState) },
                         onClear = { calcState = CalculatorEngine.clear(calcState) },
@@ -242,7 +261,7 @@ class FloatingCalculatorService : Service(),
                         onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
                         onCopy = {
                             if (!calcState.error) {
-                                val textToCopy = CalculatorEngine.formatCopyText(calcState)
+                                val textToCopy = CalculatorEngine.formatCopyText(calcState, language)
                                 clipboard?.setPrimaryClip(
                                     ClipData.newPlainText("CalcFlutuante", textToCopy)
                                 )
@@ -256,6 +275,7 @@ class FloatingCalculatorService : Service(),
                         onDrag = ::moveBy,
                         onResize = ::resizeBy,
                         onResizeEdge = ::resizeFromEdge,
+                        onToggleMaximize = ::toggleMaximize,
                         onMinimize = ::minimizeWindow,
                         onRestore = ::restoreWindow,
                         onClose = { stopSelf() },
@@ -272,16 +292,23 @@ class FloatingCalculatorService : Service(),
                         onCheckUpdate = {
                             if (!checkingUpdateState.value && !downloadingUpdateState.value) {
                                 scope.launch {
+                                    val currentStrings = AppLocalization.strings(languageState.value)
                                     checkingUpdateState.value = true
-                                    updateFeedbackState.value = "Verificando atualizações..."
-                                    when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                                    updateFeedbackState.value = currentStrings.checkingUpdatesLabel
+                                    when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME, languageState.value)) {
                                         is UpdateCheckResult.Available -> {
                                             availableUpdateState.value = res.info
-                                            updateFeedbackState.value = "Nova versão v${res.info.latestVersion} disponível!"
+                                            updateFeedbackState.value = String.format(
+                                                currentStrings.updateAvailableFeedbackFormat,
+                                                res.info.latestVersion
+                                            )
                                         }
                                         is UpdateCheckResult.UpToDate -> {
                                             availableUpdateState.value = null
-                                            updateFeedbackState.value = "Você já está na versão mais recente (v${BuildConfig.VERSION_NAME})."
+                                            updateFeedbackState.value = String.format(
+                                                currentStrings.upToDateFeedbackFormat,
+                                                BuildConfig.VERSION_NAME
+                                            )
                                         }
                                         is UpdateCheckResult.Error -> {
                                             updateFeedbackState.value = res.message
@@ -294,9 +321,13 @@ class FloatingCalculatorService : Service(),
                         onInstallUpdate = { info ->
                             if (!downloadingUpdateState.value) {
                                 scope.launch {
+                                    val currentStrings = AppLocalization.strings(languageState.value)
                                     downloadingUpdateState.value = true
                                     downloadProgressState.intValue = 0
-                                    updateFeedbackState.value = "Baixando v${info.latestVersion}..."
+                                    updateFeedbackState.value = String.format(
+                                        currentStrings.downloadingFeedbackFormat,
+                                        info.latestVersion
+                                    )
                                     val downloadResult = UpdateChecker.downloadApk(
                                         context = service,
                                         info = info,
@@ -305,12 +336,15 @@ class FloatingCalculatorService : Service(),
                                     downloadingUpdateState.value = false
                                     downloadResult.fold(
                                         onSuccess = { apkFile ->
-                                            when (val installRes = UpdateChecker.installApk(service, apkFile)) {
+                                            when (val installRes = UpdateChecker.installApk(service, apkFile, languageState.value)) {
                                                 is ApkInstallResult.Started -> {
-                                                    updateFeedbackState.value = "Instalador iniciado para v${info.latestVersion}."
+                                                    updateFeedbackState.value = String.format(
+                                                        currentStrings.installerStartedFormat,
+                                                        info.latestVersion
+                                                    )
                                                 }
                                                 is ApkInstallResult.PermissionRequired -> {
-                                                    updateFeedbackState.value = "Permita instalar apps desconhecidos e toque em Atualizar novamente."
+                                                    updateFeedbackState.value = currentStrings.unknownSourcesPermissionRequired
                                                 }
                                                 is ApkInstallResult.Error -> {
                                                     updateFeedbackState.value = installRes.message
@@ -318,7 +352,7 @@ class FloatingCalculatorService : Service(),
                                             }
                                         },
                                         onFailure = { err ->
-                                            updateFeedbackState.value = err.message ?: "Falha ao baixar atualização."
+                                            updateFeedbackState.value = err.message ?: currentStrings.downloadFailedError
                                         }
                                     )
                                 }
@@ -326,10 +360,11 @@ class FloatingCalculatorService : Service(),
                         },
                         onDismissUpdate = { availableUpdateState.value = null },
                         onOpenGitHub = { openGitHubRepo() },
-                        onOpenPrivacyPolicy = { openPrivacyPolicy() },
-                        onReportFeedback = { openFeedbackEmail() },
+                        onOpenPrivacyPolicy = { openPrivacyPolicy(languageState.value) },
+                        onReportFeedback = { openFeedbackEmail(strings) },
                         onTransparencyChange = ::updateTransparency,
-                        onThemeChange = ::updateTheme
+                        onThemeChange = ::updateTheme,
+                        onLanguageChange = ::updateLanguage
                     )
                 }
             }
@@ -389,6 +424,10 @@ class FloatingCalculatorService : Service(),
         windowParams.width = newWidth
         windowParams.height = newHeight
 
+        if (isMaximizedState.value && (newWidth < screenWidth() || newHeight < screenHeight())) {
+            isMaximizedState.value = false
+        }
+
         if (fromLeft && appliedW != 0) {
             windowParams.x = (windowParams.x - appliedW)
                 .coerceIn(0, max(0, screenWidth() - newWidth))
@@ -400,6 +439,43 @@ class FloatingCalculatorService : Service(),
 
         clampWindow()
         windowManager.updateViewLayout(view, windowParams)
+    }
+
+    private fun toggleMaximize() {
+        val view = overlayView ?: return
+        if (minimizedState.value) return
+
+        if (!isMaximizedState.value) {
+            preMaximizeX = windowParams.x
+            preMaximizeY = windowParams.y
+            preMaximizeWidth = windowParams.width
+            preMaximizeHeight = windowParams.height
+
+            isMaximizedState.value = true
+            windowParams.x = 0
+            windowParams.y = 0
+            windowParams.width = screenWidth()
+            windowParams.height = screenHeight()
+            windowManager.updateViewLayout(view, windowParams)
+        } else {
+            isMaximizedState.value = false
+            val minWidth = dp(165)
+            val minHeight = dp(245)
+            val fallbackW = min(dp(330), max(minWidth, screenWidth() - dp(24)))
+            val fallbackH = min(dp(500), max(minHeight, screenHeight() - dp(72)))
+
+            val restoredW = (if (preMaximizeWidth > 0) preMaximizeWidth else fallbackW)
+                .coerceIn(minWidth, max(minWidth, screenWidth()))
+            val restoredH = (if (preMaximizeHeight > 0) preMaximizeHeight else fallbackH)
+                .coerceIn(minHeight, max(minHeight, screenHeight()))
+
+            windowParams.width = restoredW
+            windowParams.height = restoredH
+            windowParams.x = preMaximizeX
+            windowParams.y = preMaximizeY
+            clampWindow()
+            windowManager.updateViewLayout(view, windowParams)
+        }
     }
 
     private fun minimizeWindow() {
@@ -441,6 +517,13 @@ class FloatingCalculatorService : Service(),
         CalculatorThemeRepository.saveTheme(this, config)
     }
 
+    private fun updateLanguage(language: AppLanguage) {
+        if (languageState.value == language) return
+        languageState.value = language
+        updateFeedbackState.value = null
+        AppLocalization.saveLanguage(this, language)
+    }
+
     private fun openGitHubRepo() {
         val repoUrl = "https://github.com/amsi72/CalcFlutuante"
         try {
@@ -452,8 +535,8 @@ class FloatingCalculatorService : Service(),
         }
     }
 
-    private fun openPrivacyPolicy() {
-        val privacyUrl = "https://github.com/amsi72/CalcFlutuante/blob/main/PRIVACY.md"
+    private fun openPrivacyPolicy(language: AppLanguage) {
+        val privacyUrl = AppLocalization.privacyPolicyUrl(language)
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -463,8 +546,8 @@ class FloatingCalculatorService : Service(),
         }
     }
 
-    private fun openFeedbackEmail() {
-        val subject = "CalcFlutuante v${BuildConfig.VERSION_NAME} - Sugestão / Erro"
+    private fun openFeedbackEmail(strings: AppStrings) {
+        val subject = String.format(strings.feedbackEmailSubjectFormat, BuildConfig.VERSION_NAME)
         val mailtoUri = Uri.parse(
             "mailto:calc@111072.xyz?subject=${Uri.encode(subject)}"
         )
@@ -481,7 +564,7 @@ class FloatingCalculatorService : Service(),
                     putExtra(Intent.EXTRA_SUBJECT, subject)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                startActivity(Intent.createChooser(fallbackIntent, "Enviar sugestão ou erro").apply {
+                startActivity(Intent.createChooser(fallbackIntent, strings.feedbackChooserTitle).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 })
             } catch (_: Exception) {

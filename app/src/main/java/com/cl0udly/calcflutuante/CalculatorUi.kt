@@ -37,13 +37,21 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,8 +83,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -102,8 +110,10 @@ private fun contrastContentColor(background: Color): Color {
 fun FloatingCalculatorContent(
     state: CalcState,
     themeConfig: CalculatorThemeConfig,
+    language: AppLanguage,
     transparency: Float,
     minimized: Boolean,
+    isMaximized: Boolean,
     copied: Boolean,
     onDigit: (Char) -> Unit,
     onDecimal: () -> Unit,
@@ -119,6 +129,7 @@ fun FloatingCalculatorContent(
     onDrag: (dx: Float, dy: Float) -> Unit,
     onResize: (dx: Float, dy: Float) -> Unit,
     onResizeEdge: (dx: Float, dy: Float, fromLeft: Boolean, fromTop: Boolean) -> Unit,
+    onToggleMaximize: () -> Unit,
     onMinimize: () -> Unit,
     onRestore: () -> Unit,
     onClose: () -> Unit,
@@ -136,8 +147,10 @@ fun FloatingCalculatorContent(
     onOpenPrivacyPolicy: () -> Unit,
     onReportFeedback: () -> Unit,
     onTransparencyChange: (Float) -> Unit,
-    onThemeChange: (CalculatorThemeConfig) -> Unit
+    onThemeChange: (CalculatorThemeConfig) -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit
 ) {
+    val strings = remember(language) { AppLocalization.strings(language) }
     val clampedTransparency = transparency.coerceIn(0f, 1f)
     val windowAlpha = (1f - clampedTransparency).coerceIn(0f, 1f)
     val keyAlpha = windowAlpha
@@ -174,6 +187,7 @@ fun FloatingCalculatorContent(
     }
 
     var menuExpanded by remember { mutableStateOf(false) }
+    var languageSubmenuOpen by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf(ActiveOverlayPanel.NONE) }
     val historyScroll = rememberScrollState()
 
@@ -221,12 +235,15 @@ fun FloatingCalculatorContent(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             IconButton(
-                                onClick = { menuExpanded = !menuExpanded },
+                                onClick = {
+                                    menuExpanded = !menuExpanded
+                                    if (!menuExpanded) languageSubmenuOpen = false
+                                },
                                 modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "Opções",
+                                    contentDescription = strings.menuOptions,
                                     tint = headerContentColor,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -241,7 +258,7 @@ fun FloatingCalculatorContent(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 10.dp)
+                                    .padding(horizontal = 8.dp)
                             )
 
                             Row(
@@ -251,13 +268,22 @@ fun FloatingCalculatorContent(
                                 IconButton(
                                     onClick = {
                                         menuExpanded = false
-                                        onMinimize()
+                                        languageSubmenuOpen = false
+                                        onToggleMaximize()
                                     },
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Remove,
-                                        contentDescription = "Minimizar",
+                                        imageVector = if (isMaximized) {
+                                            Icons.Default.FullscreenExit
+                                        } else {
+                                            Icons.Default.Fullscreen
+                                        },
+                                        contentDescription = if (isMaximized) {
+                                            strings.restoreWindow
+                                        } else {
+                                            strings.expandMax
+                                        },
                                         tint = headerContentColor,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -266,13 +292,30 @@ fun FloatingCalculatorContent(
                                 IconButton(
                                     onClick = {
                                         menuExpanded = false
+                                        languageSubmenuOpen = false
+                                        onMinimize()
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Remove,
+                                        contentDescription = strings.minimize,
+                                        tint = headerContentColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        menuExpanded = false
+                                        languageSubmenuOpen = false
                                         onClose()
                                     },
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Fechar",
+                                        contentDescription = strings.close,
                                         tint = CloseButtonRed,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -322,7 +365,7 @@ fun FloatingCalculatorContent(
                                     ) {
                                         Icon(
                                             imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                                            contentDescription = "Copiar resultado",
+                                            contentDescription = strings.copyResult,
                                             tint = themeConfig.displayText.copy(alpha = 0.70f),
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -334,7 +377,7 @@ fun FloatingCalculatorContent(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.DeleteSweep,
-                                            contentDescription = "Limpar histórico",
+                                            contentDescription = strings.clearHistory,
                                             tint = themeConfig.displayText.copy(alpha = 0.70f),
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -371,7 +414,6 @@ fun FloatingCalculatorContent(
                                 .weight(0.68f),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            // Linha 1: Limpar (C), Porcentagem (%), Apagar (Backspace) [keyFunction] + Dividir (÷) [keyOperator]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -398,7 +440,7 @@ fun FloatingCalculatorContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Backspace,
-                                        contentDescription = "Apagar",
+                                        contentDescription = strings.backspace,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -407,7 +449,6 @@ fun FloatingCalculatorContent(
                                 }
                             }
 
-                            // Linha 2: 7, 8, 9 [keyNumber] + Multiplicar (×) [keyOperator]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -422,7 +463,6 @@ fun FloatingCalculatorContent(
                                 }
                             }
 
-                            // Linha 3: 4, 5, 6 [keyNumber] + Subtrair (−) [keyOperator]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -437,7 +477,6 @@ fun FloatingCalculatorContent(
                                 }
                             }
 
-                            // Linha 4: 1, 2, 3 [keyNumber] + Adicionar (+) [keyOperator]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -452,7 +491,6 @@ fun FloatingCalculatorContent(
                                 }
                             }
 
-                            // Linha 5: ±, 0, . [keyNumber] + Igual (=) [keyAccent]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -471,6 +509,7 @@ fun FloatingCalculatorContent(
                 ActiveOverlayPanel.THEME -> {
                     ThemePanel(
                         currentTheme = themeConfig,
+                        language = language,
                         onSelectTheme = onThemeChange,
                         onDrag = onDrag,
                         onDismiss = { activePanel = ActiveOverlayPanel.NONE }
@@ -480,6 +519,7 @@ fun FloatingCalculatorContent(
                 ActiveOverlayPanel.ABOUT -> {
                     AboutPanel(
                         themeConfig = themeConfig,
+                        language = language,
                         availableUpdate = availableUpdate,
                         checkingUpdate = checkingUpdate,
                         downloadingUpdate = downloadingUpdate,
@@ -495,6 +535,7 @@ fun FloatingCalculatorContent(
                         onReportFeedback = onReportFeedback,
                         onDrag = onDrag,
                         onMinimize = onMinimize,
+                        onClose = onClose,
                         onDismiss = { activePanel = ActiveOverlayPanel.NONE }
                     )
                 }
@@ -503,6 +544,14 @@ fun FloatingCalculatorContent(
 
         // Menu interno renderizado no próprio overlay (evita BadTokenException de Popup em Service)
         if (menuExpanded && activePanel == ActiveOverlayPanel.NONE) {
+            val menuBgColor = if (themeConfig.background == Color.Black) {
+                Color(0xFF101216)
+            } else {
+                themeConfig.header.copy(alpha = 0.98f)
+            }
+            val menuTextColor = contrastContentColor(menuBgColor)
+            val menuDividerColor = menuTextColor.copy(alpha = 0.16f)
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -511,51 +560,115 @@ fun FloatingCalculatorContent(
                         indication = null
                     ) {
                         menuExpanded = false
+                        languageSubmenuOpen = false
                     }
             ) {
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(start = 10.dp, top = 42.dp)
-                        .widthIn(min = 136.dp),
+                        .widthIn(min = 172.dp, max = 230.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = menuBgColor,
                     shadowElevation = 10.dp,
                     border = BorderStroke(
                         1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        menuTextColor.copy(alpha = 0.22f)
                     )
                 ) {
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        Text(
-                            text = "Cores",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
+                    if (!languageSubmenuOpen) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            OverlayMenuOptionRow(
+                                icon = Icons.Outlined.Palette,
+                                label = strings.menuColors,
+                                textColor = menuTextColor,
+                                onClick = {
                                     menuExpanded = false
+                                    languageSubmenuOpen = false
                                     activePanel = ActiveOverlayPanel.THEME
                                 }
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
-                        )
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)
-                        )
-                        Text(
-                            text = "Sobre",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
+                            )
+                            HorizontalDivider(color = menuDividerColor)
+                            OverlayMenuOptionRow(
+                                icon = Icons.Outlined.Language,
+                                label = strings.menuLanguage,
+                                textColor = menuTextColor,
+                                onClick = {
+                                    languageSubmenuOpen = true
+                                }
+                            )
+                            HorizontalDivider(color = menuDividerColor)
+                            OverlayMenuOptionRow(
+                                icon = Icons.Outlined.Info,
+                                label = strings.menuAbout,
+                                textColor = menuTextColor,
+                                onClick = {
                                     menuExpanded = false
+                                    languageSubmenuOpen = false
                                     activePanel = ActiveOverlayPanel.ABOUT
                                 }
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
-                        )
+                            )
+                        }
+                    } else {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { languageSubmenuOpen = false }
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = strings.backToCalculator,
+                                    tint = menuTextColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = strings.changeLanguageTitle,
+                                    color = menuTextColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            HorizontalDivider(color = menuDividerColor)
+                            AppLanguage.entries.forEachIndexed { idx, langOption ->
+                                val isSelected = langOption == language
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onLanguageChange(langOption)
+                                            languageSubmenuOpen = false
+                                            menuExpanded = false
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = langOption.nativeName,
+                                        color = if (isSelected) themeConfig.keyAccent else menuTextColor,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = themeConfig.keyAccent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                if (idx < AppLanguage.entries.lastIndex) {
+                                    HorizontalDivider(color = menuDividerColor)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -611,6 +724,38 @@ fun FloatingCalculatorContent(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun OverlayMenuOptionRow(
+    icon: ImageVector,
+    label: String,
+    textColor: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = textColor.copy(alpha = 0.85f),
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -812,10 +957,12 @@ private fun CalcKey(
 @Composable
 private fun ThemePanel(
     currentTheme: CalculatorThemeConfig,
+    language: AppLanguage,
     onSelectTheme: (CalculatorThemeConfig) -> Unit,
     onDrag: (dx: Float, dy: Float) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = remember(language) { AppLocalization.strings(language) }
     val headerContentColor = contrastContentColor(currentTheme.header)
     val contentColor = contrastContentColor(currentTheme.background)
 
@@ -842,7 +989,7 @@ private fun ThemePanel(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Cores",
+                text = strings.colorsTitle,
                 color = headerContentColor,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -856,7 +1003,7 @@ private fun ThemePanel(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Voltar para a calculadora",
+                    contentDescription = strings.backToCalculator,
                     tint = headerContentColor,
                     modifier = Modifier.size(18.dp)
                 )
@@ -882,6 +1029,7 @@ private fun ThemePanel(
                     val config = preset.config
                     val selected = config == currentTheme
                     val presetTextColor = contrastContentColor(config.background)
+                    val localizedPresetName = AppLocalization.presetName(preset.id, preset.name, language)
                     Surface(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
@@ -905,7 +1053,7 @@ private fun ThemePanel(
                                     .background(config.keyOperator)
                             )
                             Text(
-                                text = preset.name,
+                                text = localizedPresetName,
                                 color = presetTextColor,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
@@ -917,7 +1065,7 @@ private fun ThemePanel(
             }
 
             ColorSwatchGroup(
-                title = "Fundo da janela",
+                title = strings.windowBackground,
                 colors = CalculatorThemeRepository.backgroundSwatches,
                 selectedColor = currentTheme.background,
                 labelColor = contentColor,
@@ -949,7 +1097,7 @@ private fun ThemePanel(
             )
 
             ColorSwatchGroup(
-                title = "Display (visor)",
+                title = strings.displayLabel,
                 colors = CalculatorThemeRepository.displaySwatches,
                 selectedColor = currentTheme.display,
                 labelColor = contentColor,
@@ -964,7 +1112,7 @@ private fun ThemePanel(
             )
 
             ColorSwatchGroup(
-                title = "Teclas numéricas (0–9)",
+                title = strings.numericKeys,
                 colors = CalculatorThemeRepository.numberKeySwatches,
                 selectedColor = currentTheme.keyNumber,
                 labelColor = contentColor,
@@ -979,7 +1127,7 @@ private fun ThemePanel(
             )
 
             ColorSwatchGroup(
-                title = "Teclas de função (C, ⌫, %)",
+                title = strings.functionKeys,
                 colors = CalculatorThemeRepository.functionKeySwatches,
                 selectedColor = currentTheme.keyFunction,
                 labelColor = contentColor,
@@ -994,7 +1142,7 @@ private fun ThemePanel(
             )
 
             ColorSwatchGroup(
-                title = "Operadores (+, −, ×, ÷)",
+                title = strings.operatorKeys,
                 colors = CalculatorThemeRepository.operatorKeySwatches,
                 selectedColor = currentTheme.keyOperator,
                 labelColor = contentColor,
@@ -1009,7 +1157,7 @@ private fun ThemePanel(
             )
 
             ColorSwatchGroup(
-                title = "Tecla igual (=)",
+                title = strings.equalsKey,
                 colors = CalculatorThemeRepository.accentKeySwatches,
                 selectedColor = currentTheme.keyAccent,
                 labelColor = contentColor,
@@ -1068,6 +1216,7 @@ private fun ColorSwatchGroup(
 @Composable
 private fun AboutPanel(
     themeConfig: CalculatorThemeConfig,
+    language: AppLanguage,
     availableUpdate: UpdateInfo?,
     checkingUpdate: Boolean,
     downloadingUpdate: Boolean,
@@ -1083,39 +1232,28 @@ private fun AboutPanel(
     onReportFeedback: () -> Unit,
     onDrag: (dx: Float, dy: Float) -> Unit,
     onMinimize: () -> Unit,
+    onClose: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = remember(language) { AppLocalization.strings(language) }
     val formattedVersion = remember(context) { context.formatAppVersionNameAndCode() }
     val headerContentColor = contrastContentColor(themeConfig.header)
     val contentColor = contrastContentColor(themeConfig.background)
     val secondaryTextColor = contentColor.copy(alpha = 0.78f)
 
-    val changelogEntries = remember {
-        listOf(
-            "v1.0.4" to listOf(
-                "Logo estilizado do aplicativo e versão dinâmica com código na tela Sobre.",
-                "Controle deslizante discreto de transparência exclusivo na barra superior da tela principal, com teclas totalmente transparentes.",
-                "Tema AMOLED e personalização de cores por grupo em tempo real na tela Cores.",
-                "Verificação automática diária opcional, atualização interna direta e link para a política de privacidade na tela Sobre."
-            ),
-            "v1.0.3" to listOf(
-                "Novo ícone adaptativo detalhado inspirado no tema Saturno Órbita.",
-                "Alça de redimensionamento isolada no canto inferior direito sem interferir nas teclas.",
-                "Cores separadas para operadores, igual e ações (C, %, apagar).",
-                "Navegação por seta de retorno na barra superior e opções limpas na tela Sobre."
-            ),
-            "v1.0.2" to listOf(
-                "Atualização interna no aplicativo com acompanhamento de progresso.",
-                "Menu superior simplificado com acesso direto a Cores e Sobre."
-            ),
-            "v1.0.1" to listOf(
-                "Acesso ao repositório GitHub, contato por e-mail e histórico de versões na tela Sobre."
-            ),
-            "v1.0" to listOf(
-                "Lançamento inicial com janela flutuante redimensionável, histórico contínuo e temas."
-            )
-        )
+    var historyExpanded by remember { mutableStateOf(false) }
+    var loadingHistory by remember { mutableStateOf(false) }
+    var changelogEntries by remember(language) {
+        mutableStateOf(UpdateChecker.loadCachedVersionHistory(context, language))
+    }
+
+    LaunchedEffect(historyExpanded, language) {
+        if (historyExpanded) {
+            loadingHistory = true
+            changelogEntries = UpdateChecker.fetchVersionHistory(context, language)
+            loadingHistory = false
+        }
     }
 
     Column(
@@ -1142,7 +1280,7 @@ private fun AboutPanel(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Sobre",
+                text = strings.aboutTitle,
                 color = headerContentColor,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -1160,7 +1298,7 @@ private fun AboutPanel(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Remove,
-                        contentDescription = "Minimizar",
+                        contentDescription = strings.minimize,
                         tint = headerContentColor,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1171,8 +1309,19 @@ private fun AboutPanel(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Voltar para a calculadora",
+                        contentDescription = strings.backToCalculator,
                         tint = headerContentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = strings.close,
+                        tint = CloseButtonRed,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1196,7 +1345,7 @@ private fun AboutPanel(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_about_logo),
-                    contentDescription = "Logo do CalcFlutuante",
+                    contentDescription = strings.appLogoDesc,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.size(92.dp)
                 )
@@ -1207,7 +1356,7 @@ private fun AboutPanel(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Versão $formattedVersion",
+                    text = "${strings.versionPrefix} $formattedVersion",
                     color = secondaryTextColor,
                     fontSize = 12.sp
                 )
@@ -1215,7 +1364,7 @@ private fun AboutPanel(
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 AboutActionRow(
-                    label = "GitHub",
+                    label = strings.githubLabel,
                     textColor = contentColor,
                     iconTint = secondaryTextColor,
                     onClick = onOpenGitHub,
@@ -1223,7 +1372,7 @@ private fun AboutPanel(
                 )
 
                 AboutActionRow(
-                    label = "Enviar sugestão ou erro",
+                    label = strings.sendFeedbackLabel,
                     textColor = contentColor,
                     iconTint = secondaryTextColor,
                     onClick = onReportFeedback,
@@ -1231,7 +1380,7 @@ private fun AboutPanel(
                 )
 
                 AboutActionRow(
-                    label = "Política de privacidade",
+                    label = strings.privacyPolicyLabel,
                     textColor = contentColor,
                     iconTint = secondaryTextColor,
                     onClick = onOpenPrivacyPolicy,
@@ -1248,7 +1397,7 @@ private fun AboutPanel(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Verificação automática",
+                        text = strings.autoCheckLabel,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = contentColor,
@@ -1266,9 +1415,9 @@ private fun AboutPanel(
 
                 AboutActionRow(
                     label = when {
-                        downloadingUpdate -> "Baixando atualização ($downloadProgress%)..."
-                        checkingUpdate -> "Verificando atualizações..."
-                        else -> "Verificar atualização"
+                        downloadingUpdate -> String.format(strings.downloadingUpdateFormat, downloadProgress)
+                        checkingUpdate -> strings.checkingUpdatesLabel
+                        else -> strings.checkUpdateLabel
                     },
                     textColor = contentColor,
                     iconTint = secondaryTextColor,
@@ -1289,7 +1438,7 @@ private fun AboutPanel(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Nova versão v${availableUpdate.latestVersion}",
+                        text = String.format(strings.newVersionFormat, availableUpdate.latestVersion),
                         color = contentColor,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -1297,7 +1446,7 @@ private fun AboutPanel(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Atualizar",
+                            text = strings.updateAction,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = themeConfig.keyAccent,
@@ -1306,7 +1455,7 @@ private fun AboutPanel(
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                         Text(
-                            text = "Ignorar",
+                            text = strings.ignoreAction,
                             fontSize = 12.sp,
                             color = secondaryTextColor,
                             modifier = Modifier
@@ -1327,26 +1476,67 @@ private fun AboutPanel(
 
             HorizontalDivider(color = contentColor.copy(alpha = 0.20f))
 
-            Text(
-                text = "Histórico de Versões",
-                color = contentColor,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp
-            )
-            changelogEntries.forEach { (ver, notes) ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = ver,
-                        color = contentColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                    notes.forEach { note ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { historyExpanded = !historyExpanded }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = strings.versionHistoryTitle,
+                    color = contentColor,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp
+                )
+                Icon(
+                    imageVector = if (historyExpanded) {
+                        Icons.Default.ExpandLess
+                    } else {
+                        Icons.Default.ExpandMore
+                    },
+                    contentDescription = strings.versionHistoryTitle,
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            if (historyExpanded) {
+                if (loadingHistory) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = themeConfig.keyAccent
+                        )
                         Text(
-                            text = "• $note",
+                            text = strings.loadingVersionHistory,
                             color = secondaryTextColor,
                             fontSize = 11.sp
                         )
+                    }
+                }
+                changelogEntries.forEach { entry ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = entry.version,
+                            color = contentColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                        entry.notes.forEach { note ->
+                            Text(
+                                text = "• $note",
+                                color = secondaryTextColor,
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 }
             }
@@ -1369,7 +1559,7 @@ private fun AboutPanel(
                         .clip(CircleShape)
                 )
                 Text(
-                    text = "Feito com ❤️ para a comunidade por",
+                    text = strings.madeWithLoveForCommunityBy,
                     color = contentColor,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center
@@ -1392,7 +1582,7 @@ private fun AboutPanel(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Todos os direitos reservados.",
+                    text = strings.allRightsReserved,
                     color = secondaryTextColor,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center

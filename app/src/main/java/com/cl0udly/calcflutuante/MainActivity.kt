@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
 private fun MainScreen() {
     val context = LocalContext.current
     var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var language by remember { mutableStateOf(AppLocalization.loadLanguage(context)) }
+    val strings = remember(language) { AppLocalization.strings(language) }
     val running by FloatingCalculatorService.isRunning.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val overlayLauncher = rememberLauncherForActivityResult(
@@ -101,6 +103,7 @@ private fun MainScreen() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 overlayGranted = Settings.canDrawOverlays(context)
+                language = AppLocalization.loadLanguage(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -165,7 +168,7 @@ private fun MainScreen() {
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = stringResource(R.string.main_subtitle),
+                text = strings.mainSubtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -175,6 +178,7 @@ private fun MainScreen() {
 
             PermissionCard(
                 granted = overlayGranted,
+                strings = strings,
                 onGrant = {
                     val intent = Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -218,9 +222,9 @@ private fun MainScreen() {
             ) {
                 Text(
                     text = when {
-                        !overlayGranted -> stringResource(R.string.permission_grant_action)
-                        running -> stringResource(R.string.close_calculator)
-                        else -> stringResource(R.string.open_calculator)
+                        !overlayGranted -> strings.permissionGrantAction
+                        running -> strings.closeCalculator
+                        else -> strings.openCalculator
                     },
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
@@ -229,7 +233,10 @@ private fun MainScreen() {
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            TileCard(onAddTile = { requestAddTile(context) })
+            TileCard(
+                strings = strings,
+                onAddTile = { requestAddTile(context, strings) }
+            )
 
             Spacer(modifier = Modifier.height(22.dp))
 
@@ -244,7 +251,7 @@ private fun MainScreen() {
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "CalcFlutuante • © 2026 Amsi72. Todos os direitos reservados.",
+                    text = "CalcFlutuante • © 2026 Amsi72. ${strings.allRightsReserved}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -257,6 +264,7 @@ private fun MainScreen() {
 @Composable
 private fun PermissionCard(
     granted: Boolean,
+    strings: AppStrings,
     onGrant: () -> Unit
 ) {
     OutlinedCard(
@@ -282,26 +290,20 @@ private fun PermissionCard(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = stringResource(
-                        if (granted) R.string.permission_granted_title
-                        else R.string.permission_pending_title
-                    ),
+                    text = if (granted) strings.permissionGrantedTitle else strings.permissionPendingTitle,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 if (!granted) {
                     Spacer(modifier = Modifier.weight(1f))
                     TextButton(onClick = onGrant) {
-                        Text(text = stringResource(R.string.permission_grant))
+                        Text(text = strings.permissionGrant)
                     }
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = stringResource(
-                    if (granted) R.string.permission_granted_text
-                    else R.string.permission_pending_text
-                ),
+                text = if (granted) strings.permissionGrantedText else strings.permissionPendingText,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -310,7 +312,10 @@ private fun PermissionCard(
 }
 
 @Composable
-private fun TileCard(onAddTile: () -> Unit) {
+private fun TileCard(
+    strings: AppStrings,
+    onAddTile: () -> Unit
+) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -324,19 +329,17 @@ private fun TileCard(onAddTile: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
-                text = stringResource(R.string.tile_card_title),
+                text = strings.tileCardTitle,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = stringResource(
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        R.string.tile_card_text_modern
-                    } else {
-                        R.string.tile_card_text_legacy
-                    }
-                ),
+                text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    strings.tileCardTextModern
+                } else {
+                    strings.tileCardTextLegacy
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -351,7 +354,7 @@ private fun TileCard(onAddTile: () -> Unit) {
                     )
                 ) {
                     Text(
-                        text = stringResource(R.string.tile_add),
+                        text = strings.tileAdd,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -360,7 +363,7 @@ private fun TileCard(onAddTile: () -> Unit) {
     }
 }
 
-private fun requestAddTile(context: Context) {
+private fun requestAddTile(context: Context, strings: AppStrings) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val manager = context.getSystemService(StatusBarManager::class.java) ?: return
     val icon = Icon.createWithResource(context, R.drawable.ic_calculator_tile)
@@ -373,18 +376,18 @@ private fun requestAddTile(context: Context) {
         ) { result ->
             val message = when (result) {
                 StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
-                    context.getString(R.string.tile_added)
+                    strings.tileAdded
                 StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
-                    context.getString(R.string.tile_already_added)
+                    strings.tileAlreadyAdded
                 else ->
-                    context.getString(R.string.tile_not_added)
+                    strings.tileNotAdded
             }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     } catch (_: Exception) {
         Toast.makeText(
             context,
-            context.getString(R.string.tile_not_added),
+            strings.tileNotAdded,
             Toast.LENGTH_SHORT
         ).show()
     }
