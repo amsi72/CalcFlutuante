@@ -2,23 +2,21 @@ Histórico de Versões — CalcFlutuante
 
 v1.0.5
 - Botão de fechar (X) e histórico de versões expansível via GitHub na tela Sobre.
-- Botão para expandir ao máximo e restaurar tamanho/posição na tela principal.
-- Seleção de idioma (Português, Inglês e Espanhol) e ícones no menu superior.
-- Contraste e contorno nas teclas transparentes e toque único no slider compacto para zerar transparência.
+- Expansão máxima com restauração de tamanho/posição e suporte a Português, Inglês e Espanhol com ícones no menu.
+- Toque único no controle de transparência compacto para restaurar opacidade e contraste com borda/sombra nas teclas e no display.
 
 v1.0.4
-- Logo do aplicativo, display ampliado dinâmico e versão com código na tela Sobre.
-- Controle de transparência discreto exclusivo na barra superior e teclas transparentes.
-- Tema AMOLED, personalização de cores por grupo, verificação automática diária e política de privacidade.
+- Display dinâmico ampliado, novo ícone na tela Sobre e tema AMOLED com cores personalizáveis por grupo.
+- Controle de transparência discreto na barra superior, verificação automática diária e Política de Privacidade.
 
 v1.0.3
-- Ícone adaptativo Saturno Órbita, alça de redimensionamento isolada e cores separadas por grupo de teclas.
+- Ícone Saturno Órbita, alça de redimensionamento isolada e cores distintas por grupo de teclas.
 
 v1.0.2
-- Atualização interna direta com barra de progresso e menu superior simplificado.
+- Atualização interna direta no app e menu superior simplificado.
 
 v1.0.1
-- Acesso ao GitHub, contato por e-mail e histórico de versões na tela Sobre.
+- Acesso ao GitHub, envio de sugestões/erros e histórico de versões na tela Sobre.
 
 v1.0
-- Lançamento inicial com janela flutuante redimensionável, histórico contínuo e temas.
+- Lançamento inicial com calculadora flutuante redimensionável, histórico contínuo e temas.

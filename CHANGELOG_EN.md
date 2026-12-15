@@ -1,24 +1,22 @@
 Version History — CalcFlutuante
 
 v1.0.5
-- Close button (X) and collapsible GitHub version history on the About screen.
-- Maximize and restore size/position toggle on the main calculator bar.
-- Language selector (Portuguese, English, Spanish) and icons in the top menu.
-- High-contrast outlined transparent keys and single-tap compact slider reset.
+- Close button (X) and collapsible GitHub-backed version history on the About screen.
+- Maximize/restore toggle for window size and position, plus Portuguese, English, and Spanish support with menu icons.
+- Single-tap opacity restore on compact widths and contrasting border/shadow on keypad and display digits.
 
 v1.0.4
-- App logo, dynamic auto-sizing display, and build version on the About screen.
-- Compact transparency slider exclusively on the main top bar with transparent keys.
-- AMOLED theme, per-group color customization, optional daily update check, and Privacy Policy.
+- Dynamic enlarged display, updated About icon, and AMOLED theme with per-group color customization.
+- Compact top-bar transparency slider, daily automatic update check, and Privacy Policy.
 
 v1.0.3
-- Saturn Orbit adaptive icon, isolated resize handle, and distinct key group colors.
+- Saturn Orbit icon, isolated resize handle, and distinct colors per key group.
 
 v1.0.2
-- Direct in-app updates with progress tracking and simplified top menu.
+- Direct in-app updates and simplified top menu.
 
 v1.0.1
-- GitHub access, email feedback, and version history on the About screen.
+- GitHub link, feedback email, and version history on the About screen.
 
 v1.0
-- Initial release with resizable floating window, continuous history, and themes.
+- Initial release with resizable floating calculator, continuous history, and themes.

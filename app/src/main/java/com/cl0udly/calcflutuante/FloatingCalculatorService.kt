@@ -503,8 +503,8 @@ class FloatingCalculatorService : Service(),
 
     private fun updateTransparency(value: Float) {
         val clamped = value.coerceIn(0f, 1f)
-        if (clamped != 0f && clamped != 1f && abs(clamped - transparencyState.floatValue) < 0.005f) return
         if (clamped == transparencyState.floatValue) return
+        if (clamped > 0f && clamped < 1f && abs(clamped - transparencyState.floatValue) < 0.005f) return
         transparencyState.floatValue = clamped
         if (windowParams.alpha != 1f) {
             windowParams.alpha = 1f
