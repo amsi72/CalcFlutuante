@@ -1,9 +1,8 @@
 Histórico de Versões — CalcFlutuante
 
 v1.0.5
-- Botão expandir/restaurar na barra principal e botão fechar (X) na tela Sobre.
-- Alterar idioma (Português, Inglês e Espanhol) com ícones no menu e histórico expansível via GitHub.
-- Contraste automático com contorno/sombra apenas em transparência e toque único no slider compacto para restaurar opacidade.
+- Idiomas: português, inglês e espanhol.
+- Opção para gerar e exibir lista com os cálculos.
 
 v1.0.4
 - Display dinâmico ampliado (20sp–42sp), tema AMOLED e cores por grupo em tempo real.

@@ -70,17 +70,13 @@ object UpdateChecker {
     )
 
     private val knownHistoryTranslations: Map<String, LocalizedText> = mapOf(
-        "Botão expandir/restaurar na barra principal e botão fechar (X) na tela Sobre." to LocalizedText(
-            en = "Expand/restore button on the main bar and close button (X) on the About screen.",
-            es = "Botón expandir/restaurar en la barra principal y botón cerrar (X) en Acerca de."
+        "Idiomas: português, inglês e espanhol." to LocalizedText(
+            en = "Languages: Portuguese, English, and Spanish.",
+            es = "Idiomas: portugués, inglés y español."
         ),
-        "Alterar idioma (Português, Inglês e Espanhol) com ícones no menu e histórico expansível via GitHub." to LocalizedText(
-            en = "Language switcher (Portuguese, English, and Spanish) with menu icons and collapsible GitHub history.",
-            es = "Cambio de idioma (Portugués, Inglés y Español) con iconos en el menú e historial desplegable desde GitHub."
-        ),
-        "Contraste automático com contorno/sombra apenas em transparência e toque único no slider compacto para restaurar opacidade." to LocalizedText(
-            en = "Auto-contrast with outline/shadow only in transparency mode and single-tap compact slider restore.",
-            es = "Contraste automático con contorno/sombra solo con transparencia y toque único en el control compacto para restaurar opacidad."
+        "Opção para gerar e exibir lista com os cálculos." to LocalizedText(
+            en = "Option to generate and display a list of calculations.",
+            es = "Opción para generar y mostrar la lista con los cálculos."
         ),
         "Remoção do botão \"Concluir e voltar ao teclado\" e do controle de opacidade de dentro da tela Cores." to LocalizedText(
             en = "Removed the \"Done and back to keypad\" button and opacity slider from inside the Colors screen.",
@@ -289,9 +285,8 @@ object UpdateChecker {
             VersionHistoryEntry(
                 "v1.0.5",
                 listOf(
-                    "Botão expandir/restaurar na barra principal e botão fechar (X) na tela Sobre.",
-                    "Alterar idioma (Português, Inglês e Espanhol) com ícones no menu e histórico expansível via GitHub.",
-                    "Contraste automático com contorno/sombra apenas em transparência e toque único no slider compacto para restaurar opacidade."
+                    "Idiomas: português, inglês e espanhol.",
+                    "Opção para gerar e exibir lista com os cálculos."
                 )
             ),
             VersionHistoryEntry(
@@ -331,9 +326,8 @@ object UpdateChecker {
             VersionHistoryEntry(
                 "v1.0.5",
                 listOf(
-                    "Expand/restore button on the main bar and close button (X) on the About screen.",
-                    "Language switcher (Portuguese, English, and Spanish) with menu icons and collapsible GitHub history.",
-                    "Auto-contrast with outline/shadow only in transparency mode and single-tap compact slider restore."
+                    "Languages: Portuguese, English, and Spanish.",
+                    "Option to generate and display a list of calculations."
                 )
             ),
             VersionHistoryEntry(
@@ -373,9 +367,8 @@ object UpdateChecker {
             VersionHistoryEntry(
                 "v1.0.5",
                 listOf(
-                    "Botón expandir/restaurar en la barra principal y botón cerrar (X) en Acerca de.",
-                    "Cambio de idioma (Portugués, Inglés y Español) con iconos en el menú e historial desplegable desde GitHub.",
-                    "Contraste automático con contorno/sombra solo con transparencia y toque único en el control compacto para restaurar opacidad."
+                    "Idiomas: portugués, inglés y español.",
+                    "Opción para generar y mostrar la lista con los cálculos."
                 )
             ),
             VersionHistoryEntry(

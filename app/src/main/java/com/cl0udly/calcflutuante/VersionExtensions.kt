@@ -6,6 +6,8 @@ import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 
 fun Context.formatAppVersionNameAndCode(): String {
+    val buildName = BuildConfig.VERSION_NAME.takeIf { it.isNotBlank() } ?: "1.0.5"
+    val buildCode = BuildConfig.VERSION_CODE.toLong()
     return try {
         val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.getPackageInfo(
@@ -16,11 +18,14 @@ fun Context.formatAppVersionNameAndCode(): String {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(packageName, 0)
         }
-        val versionName = packageInfo.versionName?.takeIf { it.isNotBlank() }
-            ?: BuildConfig.VERSION_NAME
-        val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
-        "v$versionName ($versionCode)"
+        val installedCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+        val installedName = packageInfo.versionName?.takeIf { it.isNotBlank() }
+        if (installedCode >= buildCode && installedName != null) {
+            "v$installedName ($installedCode)"
+        } else {
+            "v$buildName ($buildCode)"
+        }
     } catch (_: Exception) {
-        "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        "v$buildName ($buildCode)"
     }
 }

@@ -1,9 +1,8 @@
 Version History — CalcFlutuante
 
 v1.0.5
-- Expand/restore button on the main bar and close button (X) on the About screen.
-- Language switcher (Portuguese, English, and Spanish) with menu icons and collapsible GitHub history.
-- Auto-contrast with outline/shadow only in transparency mode and single-tap compact slider restore.
+- Languages: Portuguese, English, and Spanish.
+- Option to generate and display a list of calculations.
 
 v1.0.4
 - Auto-sizing display (20sp–42sp), AMOLED theme, and real-time per-group colors.

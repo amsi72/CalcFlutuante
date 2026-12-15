@@ -753,6 +753,8 @@ fun FloatingCalculatorContent(
                 state = state,
                 language = language,
                 strings = strings,
+                copied = copied,
+                onCopy = onCopy,
                 onDismiss = { paperTapeVisible = false }
             )
         }
@@ -849,6 +851,8 @@ private fun PaperTapeOverlay(
     state: CalcState,
     language: AppLanguage,
     strings: AppStrings,
+    copied: Boolean,
+    onCopy: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val tapeEntries = remember(state.history, state.pending, state.replaceDisplay, state.display, state.error, state.expression) {
@@ -943,7 +947,7 @@ private fun PaperTapeOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                start = if (isCompactOverlay) 8.dp else 12.dp,
+                                start = if (isCompactOverlay) 6.dp else 8.dp,
                                 end = 4.dp,
                                 top = 4.dp,
                                 bottom = 4.dp
@@ -951,17 +955,31 @@ private fun PaperTapeOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = strings.paperTapeTitle,
-                            color = PaperTapeInkMuted,
-                            fontSize = if (isCompactOverlay) 10.sp else 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            letterSpacing = 1.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(enabled = !state.error, onClick = onCopy)
+                                .padding(horizontal = 4.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                contentDescription = strings.paperTapeTitle,
+                                tint = if (copied) PaperTapeInkDark else PaperTapeInkMuted,
+                                modifier = Modifier.size(if (isCompactOverlay) 12.dp else 13.dp)
+                            )
+                            Text(
+                                text = if (copied) strings.paperTapeCopiedLabel else strings.paperTapeTitle,
+                                color = if (copied) PaperTapeInkDark else PaperTapeInkMuted,
+                                fontSize = if (isCompactOverlay) 10.sp else 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 1.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier.size(24.dp)
@@ -1990,7 +2008,9 @@ private fun AboutPanel(
 ) {
     val context = LocalContext.current
     val strings = remember(language) { AppLocalization.strings(language) }
-    val formattedVersion = remember(context) { context.formatAppVersionNameAndCode() }
+    val formattedVersion = remember(context, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME) {
+        context.formatAppVersionNameAndCode()
+    }
     val headerContentColor = contrastContentColor(themeConfig.header)
     val contentColor = contrastContentColor(themeConfig.background)
     val secondaryTextColor = contentColor.copy(alpha = 0.78f)
