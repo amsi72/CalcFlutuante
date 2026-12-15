@@ -91,12 +91,10 @@ object CalculatorEngine {
             val result = calculate(left, current, state.pending)
                 ?: return errorState("Divisão por zero", state.history)
             val formattedResult = format(result)
-            // Registra na fita horizontal apenas o operador e o número digitado (sem o total intermediário)
             updatedHistory = appendToken(updatedHistory, "${state.pending.symbol} $formattedCurrent", formattedCurrent)
             accumulator = result
             display = formattedResult
         } else if (state.pending == null || accumulator == null) {
-            // Início de nova sequência: registra o primeiro número digitado
             updatedHistory = appendToken(updatedHistory, formattedCurrent, formattedCurrent)
             accumulator = current
             display = formattedCurrent
@@ -140,7 +138,6 @@ object CalculatorEngine {
             ?: return errorState("Divisão por zero", state.history)
         val formattedResult = format(result)
         val exprText = "${format(accumulator)} ${operator.symbol} $formattedCurrent"
-        // Registra o operador e o operando na fita de histórico e exibe o total no visor principal
         val nextHistory = appendToken(
             state.history,
             "${operator.symbol} $formattedCurrent",
@@ -210,7 +207,6 @@ object CalculatorEngine {
         return state.copy(display = next, justEvaluated = false)
     }
 
-    /** Formata a sequência completa de números digitados com o somatório/total real ao final para copiar. */
     fun formatCopyText(state: CalcState): String {
         if (state.history.isEmpty()) return state.display
         val current = parse(state.display)
@@ -242,13 +238,10 @@ object CalculatorEngine {
         return "$sequence = $totalText"
     }
 
-    /** Limpa apenas o cálculo atual (C), mantendo o histórico até o fechamento ou apagamento geral. */
     fun clear(state: CalcState): CalcState = CalcState(history = state.history)
 
-    /** Apaga completamente o histórico de números (apagamento geral). */
     fun clearHistory(state: CalcState): CalcState = state.copy(history = emptyList())
 
-    /** Reutiliza um número selecionado no histórico diretamente no visor atual. */
     fun applyHistoryResult(state: CalcState, resultValue: String): CalcState {
         val parsed = parse(resultValue)
         val formatted = format(parsed)

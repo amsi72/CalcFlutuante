@@ -3,7 +3,6 @@ package com.cl0udly.calcflutuante
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.core.content.pm.PackageInfoCompat
 
 fun Context.formatAppVersionNameAndCode(): String {
     val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -17,6 +16,12 @@ fun Context.formatAppVersionNameAndCode(): String {
     }
 
     val versionName = packageInfo.versionName ?: BuildConfig.VERSION_NAME
-    val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+    val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        packageInfo.longVersionCode
+    } else {
+        @Suppress("DEPRECATION")
+        packageInfo.versionCode.toLong()
+    }
+
     return "v$versionName ($versionCode)"
 }

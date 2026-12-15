@@ -64,6 +64,24 @@ object CalculatorThemeRepository {
             )
         ),
         CalculatorThemePreset(
+            id = "amoled",
+            name = "AMOLED",
+            config = CalculatorThemeConfig(
+                background = Color(0xFF000000),
+                header = Color(0xFF0A0A0A),
+                display = Color(0xFF000000),
+                displayText = Color(0xFFFFFFFF),
+                keyNumber = Color(0xFF121212),
+                keyNumberText = Color(0xFFFFFFFF),
+                keyFunction = Color(0xFF1E1E1E),
+                keyFunctionText = Color(0xFF80CBC4),
+                keyOperator = Color(0xFF16202A),
+                keyOperatorText = Color(0xFF64B5F6),
+                keyAccent = Color(0xFF00C853),
+                keyAccentText = Color(0xFF000000)
+            )
+        ),
+        CalculatorThemePreset(
             id = "escuro_classico",
             name = "Escuro Clássico",
             config = CalculatorThemeConfig(
@@ -79,24 +97,6 @@ object CalculatorThemeRepository {
                 keyOperatorText = Color(0xFF64B5F6),
                 keyAccent = Color(0xFF1E88E5),
                 keyAccentText = Color(0xFFFFFFFF)
-            )
-        ),
-        CalculatorThemePreset(
-            id = "amoled",
-            name = "AMOLED",
-            config = CalculatorThemeConfig(
-                background = Color(0xFF000000),
-                header = Color(0xFF000000),
-                display = Color(0xFF0A0A0A),
-                displayText = Color(0xFFFFFFFF),
-                keyNumber = Color(0xFF141414),
-                keyNumberText = Color(0xFFFFFFFF),
-                keyFunction = Color(0xFF1E1E1E),
-                keyFunctionText = Color(0xFFB0BEC5),
-                keyOperator = Color(0xFF12221B),
-                keyOperatorText = Color(0xFF00E676),
-                keyAccent = Color(0xFF00C853),
-                keyAccentText = Color(0xFF000000)
             )
         ),
         CalculatorThemePreset(

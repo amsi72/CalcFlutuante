@@ -45,13 +45,13 @@ object UpdateChecker {
     private const val ALL_RELEASES_API =
         "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases"
     private const val PREFS_NAME = "calcflutuante_update_prefs"
-    private const val KEY_LAST_AUTO_CHECK_MS = "last_auto_check_ms"
     private const val KEY_AUTO_CHECK_ENABLED = "auto_check_enabled"
+    private const val KEY_LAST_AUTO_CHECK_MS = "last_auto_check_ms"
     private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
     fun isAutoCheckEnabled(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getBoolean(KEY_AUTO_CHECK_ENABLED, true)
+        return prefs.getBoolean(KEY_AUTO_CHECK_ENABLED, false)
     }
 
     fun setAutoCheckEnabled(context: Context, enabled: Boolean) {

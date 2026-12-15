@@ -6,7 +6,7 @@ O **CalcFlutuante** (`com.cl0udly.calcflutuante`) foi desenvolvido para funciona
 
 ## 1. Coleta e Armazenamento de Dados
 - **Sem coleta de dados pessoais:** O CalcFlutuante não coleta, não vende, não aluga e não envia para servidores próprios informações pessoais, localização, identificadores publicitários, contatos ou histórico de cálculos.
-- **Processamento local:** Cálculos, histórico de operações, temas, cores personalizadas, preferências de atualização e níveis de opacidade permanecem armazenados localmente no dispositivo.
+- **Processamento local:** Cálculos, histórico de operações, temas, cores personalizadas e níveis de opacidade permanecem armazenados localmente no dispositivo.
 
 ## 2. Permissões e Uso no Android
 - **Exibir sobre outros apps (`SYSTEM_ALERT_WINDOW`):** Necessária para manter a janela flutuante e a bolha minimizada sobre outros aplicativos.

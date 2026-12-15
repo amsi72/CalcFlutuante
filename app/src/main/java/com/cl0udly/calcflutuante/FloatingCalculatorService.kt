@@ -72,7 +72,7 @@ class FloatingCalculatorService : Service(),
     private val downloadingUpdateState = mutableStateOf(false)
     private val downloadProgressState = mutableIntStateOf(0)
     private val updateFeedbackState = mutableStateOf<String?>(null)
-    private val autoUpdateEnabledState = mutableStateOf(true)
+    private val autoCheckEnabledState = mutableStateOf(false)
     private val themeState = mutableStateOf(CalculatorThemeRepository.presets.first().config)
 
     private var savedWidth = 0
@@ -97,7 +97,7 @@ class FloatingCalculatorService : Service(),
 
         transparencyState.floatValue = CalculatorThemeRepository.loadTransparency(this)
         themeState.value = CalculatorThemeRepository.loadTheme(this)
-        autoUpdateEnabledState.value = UpdateChecker.isAutoCheckEnabled(this)
+        autoCheckEnabledState.value = UpdateChecker.isAutoCheckEnabled(this)
 
         createNotificationChannel()
         startForegroundNotification()
@@ -207,10 +207,10 @@ class FloatingCalculatorService : Service(),
                     val downloadingUpdate by downloadingUpdateState
                     val downloadProgress by downloadProgressState
                     val updateFeedback by updateFeedbackState
-                    val autoUpdateEnabled by autoUpdateEnabledState
+                    val autoCheckEnabled by autoCheckEnabledState
 
-                    LaunchedEffect(Unit) {
-                        if (UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
+                    LaunchedEffect(autoCheckEnabled) {
+                        if (autoCheckEnabled && UpdateChecker.shouldAutoCheck(this@FloatingCalculatorService)) {
                             UpdateChecker.markAutoChecked(this@FloatingCalculatorService)
                             when (val res = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
                                 is UpdateCheckResult.Available -> {
@@ -264,9 +264,9 @@ class FloatingCalculatorService : Service(),
                         downloadingUpdate = downloadingUpdate,
                         downloadProgress = downloadProgress,
                         updateFeedback = updateFeedback,
-                        autoUpdateEnabled = autoUpdateEnabled,
-                        onToggleAutoUpdate = { enabled ->
-                            autoUpdateEnabledState.value = enabled
+                        autoCheckEnabled = autoCheckEnabled,
+                        onAutoCheckChange = { enabled ->
+                            autoCheckEnabledState.value = enabled
                             UpdateChecker.setAutoCheckEnabled(this@FloatingCalculatorService, enabled)
                         },
                         onCheckUpdate = {
@@ -453,7 +453,7 @@ class FloatingCalculatorService : Service(),
     }
 
     private fun openPrivacyPolicy() {
-        val privacyUrl = "https://github.com/amsi72/CalcFlutuante/blob/main/PRIVACY.md"
+        val privacyUrl = "https://amsi72.github.io/CalcFlutuante/privacy.html"
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

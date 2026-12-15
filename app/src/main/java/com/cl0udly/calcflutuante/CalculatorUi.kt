@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Email
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,11 +61,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -77,7 +79,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
 
 private val CloseButtonRed = Color(0xFFE53935)
 
@@ -95,6 +96,7 @@ private fun contrastContentColor(background: Color): Color {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FloatingCalculatorContent(
     state: CalcState,
@@ -124,8 +126,8 @@ fun FloatingCalculatorContent(
     downloadingUpdate: Boolean,
     downloadProgress: Int,
     updateFeedback: String?,
-    autoUpdateEnabled: Boolean,
-    onToggleAutoUpdate: (Boolean) -> Unit,
+    autoCheckEnabled: Boolean,
+    onAutoCheckChange: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     onInstallUpdate: (UpdateInfo) -> Unit,
     onDismissUpdate: () -> Unit,
@@ -156,11 +158,13 @@ fun FloatingCalculatorContent(
             shadowElevation = 6.dp
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = "=",
-                    color = themeConfig.keyAccent,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
+                Image(
+                    painter = painterResource(id = R.mipmap.ic_launcher),
+                    contentDescription = "CalcFlutuante",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
                 )
             }
         }
@@ -223,7 +227,7 @@ fun FloatingCalculatorContent(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 8.dp),
+                                    .padding(horizontal = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Slider(
@@ -232,12 +236,29 @@ fun FloatingCalculatorContent(
                                         onTransparencyChange((1f - newOpacity).coerceIn(0f, 0.85f))
                                     },
                                     valueRange = 0.15f..1.0f,
-                                    modifier = Modifier.widthIn(max = 140.dp),
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = themeConfig.keyAccent,
-                                        activeTrackColor = themeConfig.keyAccent,
-                                        inactiveTrackColor = headerContentColor.copy(alpha = 0.28f)
-                                    )
+                                    modifier = Modifier
+                                        .widthIn(max = 110.dp)
+                                        .height(18.dp),
+                                    thumb = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(12.dp)
+                                                .clip(CircleShape)
+                                                .background(themeConfig.keyAccent)
+                                                .border(1.5.dp, Color.White, CircleShape)
+                                        )
+                                    },
+                                    track = { sliderState ->
+                                        SliderDefaults.Track(
+                                            sliderState = sliderState,
+                                            modifier = Modifier.height(3.dp),
+                                            colors = SliderDefaults.colors(
+                                                activeTrackColor = themeConfig.keyAccent,
+                                                inactiveTrackColor = headerContentColor.copy(alpha = 0.28f)
+                                            ),
+                                            drawStopIndicator = null
+                                        )
+                                    }
                                 )
                             }
 
@@ -371,7 +392,6 @@ fun FloatingCalculatorContent(
                                 .weight(0.68f),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            // Linha 1: Limpar (C), Porcentagem (%), Apagar (Backspace) [keyFunction] + Dividir (÷) [keyOperator]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -403,7 +423,6 @@ fun FloatingCalculatorContent(
                                 }
                             }
 
-                            // Linha 2: 7, 8, 9 [keyNumber] + Multiplicar (×) [keyOperator]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -418,7 +437,6 @@ fun FloatingCalculatorContent(
                                 }
                             }
 
-                            // Linha 3: 4, 5, 6 [keyNumber] + Subtrair (−) [keyOperator]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -433,7 +451,6 @@ fun FloatingCalculatorContent(
                                 }
                             }
 
-                            // Linha 4: 1, 2, 3 [keyNumber] + Adicionar (+) [keyOperator]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -448,7 +465,6 @@ fun FloatingCalculatorContent(
                                 }
                             }
 
-                            // Linha 5: ±, 0, . [keyNumber] + Igual (=) [keyAccent, botão inteiro livre]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -481,8 +497,8 @@ fun FloatingCalculatorContent(
                         downloadingUpdate = downloadingUpdate,
                         downloadProgress = downloadProgress,
                         updateFeedback = updateFeedback,
-                        autoUpdateEnabled = autoUpdateEnabled,
-                        onToggleAutoUpdate = onToggleAutoUpdate,
+                        autoCheckEnabled = autoCheckEnabled,
+                        onAutoCheckChange = onAutoCheckChange,
                         onCheckUpdate = onCheckUpdate,
                         onInstallUpdate = onInstallUpdate,
                         onDismissUpdate = onDismissUpdate,
@@ -496,7 +512,6 @@ fun FloatingCalculatorContent(
             }
         }
 
-        // Menu interno renderizado no próprio overlay (evita BadTokenException de Popup em Service)
         if (menuExpanded && activePanel == ActiveOverlayPanel.NONE) {
             Box(
                 modifier = Modifier
@@ -556,7 +571,6 @@ fun FloatingCalculatorContent(
             }
         }
 
-        // Borda inferior dedicada para redimensionamento vertical (fora da área das teclas)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -571,7 +585,6 @@ fun FloatingCalculatorContent(
                 }
         )
 
-        // Alça de canto inferior direito isolada e fácil de acertar sem atrapalhar o pressionamento de '='
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -754,8 +767,8 @@ private fun AboutPanel(
     downloadingUpdate: Boolean,
     downloadProgress: Int,
     updateFeedback: String?,
-    autoUpdateEnabled: Boolean,
-    onToggleAutoUpdate: (Boolean) -> Unit,
+    autoCheckEnabled: Boolean,
+    onAutoCheckChange: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     onInstallUpdate: (UpdateInfo) -> Unit,
     onDismissUpdate: () -> Unit,
@@ -767,14 +780,6 @@ private fun AboutPanel(
 ) {
     val context = LocalContext.current
     val formattedVersion = remember(context) { context.formatAppVersionNameAndCode() }
-    val appIconBitmap = remember(context) {
-        runCatching {
-            context.packageManager
-                .getApplicationIcon(context.packageName)
-                .toBitmap(width = 192, height = 192)
-                .asImageBitmap()
-        }.getOrNull()
-    }
     val headerContentColor = contrastContentColor(themeConfig.header)
     val contentColor = contrastContentColor(themeConfig.background)
     val secondaryTextColor = contentColor.copy(alpha = 0.78f)
@@ -782,10 +787,10 @@ private fun AboutPanel(
     val changelogEntries = remember {
         listOf(
             "v1.0.4" to listOf(
-                "Controle deslizante de opacidade retornado para a barra superior da tela principal.",
-                "Adição da opção de tema AMOLED no painel Cores.",
-                "Logo do aplicativo, versão dinâmica e novo rodapé de créditos na tela Sobre.",
-                "Link para Política de Privacidade e opção de verificação automática diária de atualizações."
+                "Logo do aplicativo na tela Sobre com versão dinâmica e créditos atualizados.",
+                "Controle de opacidade mantido exclusivamente na barra superior da calculadora.",
+                "Opção de tema AMOLED adicionada em Cores.",
+                "Verificação automática opcional de atualizações e link para Política de Privacidade."
             ),
             "v1.0.3" to listOf(
                 "Novo ícone adaptativo detalhado inspirado no tema Saturno Órbita.",
@@ -860,22 +865,18 @@ private fun AboutPanel(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (appIconBitmap != null) {
-                    Image(
-                        bitmap = appIconBitmap,
-                        contentDescription = "Logo do CalcFlutuante",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                    )
-                }
+                Image(
+                    painter = painterResource(id = R.mipmap.ic_launcher),
+                    contentDescription = "Logo do CalcFlutuante",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                )
                 Text(
                     text = "CalcFlutuante",
                     color = contentColor,
@@ -891,11 +892,19 @@ private fun AboutPanel(
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 AboutActionRow(
-                    label = "Contribuir no GitHub",
+                    label = "GitHub",
                     textColor = contentColor,
                     iconTint = secondaryTextColor,
                     onClick = onOpenGitHub,
                     leadingIcon = { tint -> GitHubOutlineIcon(tint = tint) }
+                )
+
+                AboutActionRow(
+                    label = "Política de Privacidade",
+                    textColor = contentColor,
+                    iconTint = secondaryTextColor,
+                    onClick = onOpenPrivacyPolicy,
+                    vector = Icons.Outlined.PrivacyTip
                 )
 
                 AboutActionRow(
@@ -906,13 +915,28 @@ private fun AboutPanel(
                     vector = Icons.Outlined.Email
                 )
 
-                AboutActionRow(
-                    label = "Política de privacidade",
-                    textColor = contentColor,
-                    iconTint = secondaryTextColor,
-                    onClick = onOpenPrivacyPolicy,
-                    vector = Icons.Outlined.PrivacyTip
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onAutoCheckChange(!autoCheckEnabled) }
+                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Verificação automática",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = contentColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = autoCheckEnabled,
+                        onCheckedChange = onAutoCheckChange,
+                        modifier = Modifier.scale(0.82f)
+                    )
+                }
 
                 AboutActionRow(
                     label = when {
@@ -926,32 +950,6 @@ private fun AboutPanel(
                     onClick = onCheckUpdate,
                     vector = Icons.Outlined.SystemUpdate
                 )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Verificação automática",
-                            color = contentColor,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Buscar nova versão 1 vez por dia",
-                            color = secondaryTextColor,
-                            fontSize = 11.sp
-                        )
-                    }
-                    Switch(
-                        checked = autoUpdateEnabled,
-                        onCheckedChange = onToggleAutoUpdate
-                    )
-                }
             }
 
             if (availableUpdate != null && !downloadingUpdate) {
@@ -1032,40 +1030,53 @@ private fun AboutPanel(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(top = 4.dp, bottom = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.amsi72),
-                    contentDescription = "Amsi72",
+                    contentDescription = "AMSI72",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(72.dp)
                         .clip(CircleShape)
                 )
-                Text(
-                    text = "Feito com ❤️ para a comunidade",
-                    color = contentColor,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Feito com ",
+                        color = contentColor,
+                        fontSize = 12.sp
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Favorite,
+                        contentDescription = null,
+                        tint = Color(0xFFE91E63),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = " para a comunidade",
+                        color = contentColor,
+                        fontSize = 12.sp
+                    )
+                }
                 Text(
                     text = "por",
                     color = contentColor,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center
+                    fontSize = 12.sp
                 )
                 Text(
                     text = "AMSI72",
                     color = contentColor,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Light,
-                    textAlign = TextAlign.Center
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
                 )
                 HorizontalDivider(
                     modifier = Modifier.fillMaxWidth(0.75f),
-                    color = contentColor.copy(alpha = 0.65f)
+                    color = contentColor.copy(alpha = 0.35f)
                 )
                 Text(
                     text = "© 2026 Amsi72.",

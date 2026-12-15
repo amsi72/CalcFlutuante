@@ -1,10 +1,10 @@
 Histórico de Versões — CalcFlutuante
 
 v1.0.4
-- Controle deslizante de opacidade movido de volta para a barra superior da tela principal.
-- Inclusão da opção de tema AMOLED no painel Cores e remoção do botão inferior de conclusão.
-- Tela Sobre atualizada com a logo do aplicativo, versão dinâmica no formato v{versionName} ({versionCode}), link para Política de Privacidade e novo bloco de créditos.
-- Atualização interna direta pelo aplicativo sem navegador ou app externo, com opção configurável de verificação automática 1 vez por dia e manutenção da verificação manual.
+- Logo do aplicativo na tela Sobre com exibição dinâmica da versão e créditos atualizados.
+- Controle de opacidade mantido exclusivamente na barra superior da janela principal.
+- Opção de tema AMOLED adicionada na tela Cores.
+- Verificação automática opcional (1 vez por dia) e link para a Política de Privacidade na tela Sobre.
 
 v1.0.3
 - Novo ícone adaptativo detalhado inspirado no tema Saturno Órbita.
