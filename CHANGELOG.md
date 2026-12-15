@@ -10,25 +10,18 @@ v1.0.4
 - Controle deslizante discreto de transparência exclusivo na barra superior da tela principal, com teclas totalmente transparentes.
 - Tema AMOLED e personalização de cores por grupo em tempo real na tela Cores.
 - Verificação automática diária opcional, atualização interna direta e link para a política de privacidade na tela Sobre.
+- Ajustes internos.
 
 v1.0.3
-- Novo ícone adaptativo detalhado inspirado no tema Saturno Órbita.
-- Alça de redimensionamento isolada no canto inferior direito e borda inferior dedicada, evitando toques acidentais nas teclas.
-- Separação de cores entre teclas de operadores (+, −, ×, ÷), igual (=) e ações (C, %, apagar).
-- Botão de voltar com seta na barra superior das telas Cores e Sobre, e lista limpa com ícones sem contorno de botão na tela Sobre.
+Ajustes internos.
 
 v1.0.2
-- Atualização interna no aplicativo: download e instalação de novas versões realizados diretamente dentro do CalcFlutuante, com acompanhamento de progresso e acionamento automático do instalador Android, sem abrir o navegador.
-- Menu superior simplificado: remoção da opção duplicada "Atualizações" no menu de três pontos, mantendo acesso direto a "Cores" e "Sobre".
-- Suporte nativo para instalação de pacotes internos via FileProvider (`cache-path` `updates/`) e permissão `REQUEST_INSTALL_PACKAGES`.
+Atualização interna no aplicativo: download e instalação de novas versões realizados diretamente dentro do CalcFlutuante.
 
 v1.0.1
-- Botão com ícone do GitHub na tela Sobre para acesso direto ao repositório oficial.
-- Botão de sugestões ou erro vinculado a calc@111072.xyz.
-- Histórico de alterações integrado na tela Sobre do aplicativo.
+Botão com ícone do GitHub na tela Sobre para acesso direto ao repositório oficial.
+Botão de sugestões ou erro vinculado a calc@111072.xyz.
+Histórico de alterações integrado na tela Sobre do aplicativo.
 
 v1.0
-- Lançamento inicial com janela flutuante redimensionável e minimizável em bolha.
-- Histórico contínuo de cálculos com reutilização de itens e cópia da sequência formatada.
-- Personalização completa de paletas e cores individuais de visor, fundo e teclas, além de controle de opacidade.
-- Verificação automática e manual de atualizações via GitHub Releases.
+- Lançamento.
