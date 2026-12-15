@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -213,6 +215,7 @@ fun FloatingCalculatorContent(
 
     var menuExpanded by remember { mutableStateOf(false) }
     var languageSubmenuOpen by remember { mutableStateOf(false) }
+    var paperTapeVisible by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf(ActiveOverlayPanel.NONE) }
     val historyScroll = rememberScrollState()
 
@@ -257,6 +260,7 @@ fun FloatingCalculatorContent(
                         ) {
                             IconButton(
                                 onClick = {
+                                    paperTapeVisible = false
                                     menuExpanded = !menuExpanded
                                     if (!menuExpanded) languageSubmenuOpen = false
                                 },
@@ -314,6 +318,7 @@ fun FloatingCalculatorContent(
                                     onClick = {
                                         menuExpanded = false
                                         languageSubmenuOpen = false
+                                        paperTapeVisible = false
                                         onMinimize()
                                     },
                                     modifier = Modifier.size(28.dp)
@@ -399,6 +404,23 @@ fun FloatingCalculatorContent(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(start = 4.dp)
                                     ) {
+                                        IconButton(
+                                            onClick = {
+                                                menuExpanded = false
+                                                languageSubmenuOpen = false
+                                                paperTapeVisible = !paperTapeVisible
+                                            },
+                                            modifier = Modifier.size(actionBtnSize)
+                                        ) {
+                                            ContrastOutlinedIcon(
+                                                imageVector = Icons.Outlined.ReceiptLong,
+                                                contentDescription = strings.paperTapeButtonDesc,
+                                                tint = effectiveDisplayText.copy(alpha = if (hasTransparency) 0.95f else 0.70f),
+                                                outlined = hasTransparency,
+                                                iconSize = actionIconSize
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         IconButton(
                                             onClick = onCopy,
                                             modifier = Modifier.size(actionBtnSize)
@@ -725,6 +747,16 @@ fun FloatingCalculatorContent(
             }
         }
 
+        // Janela sobreposta estilo bobina/fita impressa de calculadora antiga (interna ao overlay)
+        if (paperTapeVisible && activePanel == ActiveOverlayPanel.NONE) {
+            PaperTapeOverlay(
+                state = state,
+                language = language,
+                strings = strings,
+                onDismiss = { paperTapeVisible = false }
+            )
+        }
+
         // Borda inferior dedicada para redimensionamento vertical (fora da área das teclas)
         Box(
             modifier = Modifier
@@ -775,6 +807,398 @@ fun FloatingCalculatorContent(
                 )
             }
         }
+    }
+}
+
+private val PaperTapeBackground = Color(0xFFF6F1E3)
+private val PaperTapeTotalBarBackground = Color(0xFFEAE2CE)
+private val PaperTapeBorderColor = Color(0xFFC9BEA5)
+private val PaperTapeInkDark = Color(0xFF1E1E1B)
+private val PaperTapeInkMuted = Color(0xFF6B6558)
+private val PaperTapeInkRed = Color(0xFFC62828)
+
+private data class PaperTapeLine(
+    val operatorSymbol: String,
+    val valueText: String,
+    val isNegative: Boolean
+)
+
+private fun parsePaperTapeLine(expression: String): PaperTapeLine {
+    val trimmed = expression.trim()
+    val operatorSymbols = listOf("+", "−", "-", "×", "÷")
+    val matchedOp = operatorSymbols.firstOrNull { op ->
+        trimmed.startsWith("$op ")
+    }
+    val op = matchedOp ?: ""
+    val value = if (matchedOp != null) {
+        trimmed.removePrefix("$matchedOp ").trim()
+    } else {
+        trimmed
+    }
+    val numericIsNegative = value.startsWith("-") || value.startsWith("−")
+    val isSubtraction = op == "−" || op == "-"
+    return PaperTapeLine(
+        operatorSymbol = op,
+        valueText = value,
+        isNegative = numericIsNegative || isSubtraction
+    )
+}
+
+@Composable
+private fun PaperTapeOverlay(
+    state: CalcState,
+    language: AppLanguage,
+    strings: AppStrings,
+    onDismiss: () -> Unit
+) {
+    val tapeEntries = remember(state.history, state.pending, state.replaceDisplay, state.display, state.error, state.expression) {
+        val list = mutableListOf<PaperTapeLine>()
+        state.history.forEach { item ->
+            val parsed = parsePaperTapeLine(item.expression)
+            if (parsed.valueText.isNotEmpty() || parsed.operatorSymbol.isNotEmpty()) {
+                list.add(parsed)
+            }
+        }
+        if (state.pending != null && !state.replaceDisplay && !state.error) {
+            list.add(parsePaperTapeLine("${state.pending.symbol} ${state.display}"))
+        } else if (list.isEmpty() && !state.error && (state.display != "0" || state.expression.isNotEmpty())) {
+            list.add(parsePaperTapeLine(state.display))
+        }
+        list.toList()
+    }
+
+    val tapeTotalText = remember(state, language) {
+        when {
+            state.error -> state.display
+            state.history.isEmpty() -> state.display
+            else -> CalculatorEngine.formatCopyText(state, language)
+                .substringAfterLast(" = ", missingDelimiterValue = state.display)
+        }
+    }
+    val isTotalNegative = tapeTotalText.trim().startsWith("-") || tapeTotalText.trim().startsWith("−")
+
+    val tapeScroll = rememberScrollState()
+    val totalHorizontalScroll = rememberScrollState()
+
+    LaunchedEffect(tapeEntries.size, tapeScroll.maxValue) {
+        if (tapeScroll.maxValue > 0) {
+            tapeScroll.scrollTo(tapeScroll.maxValue)
+        }
+    }
+
+    LaunchedEffect(tapeTotalText, totalHorizontalScroll.maxValue) {
+        if (totalHorizontalScroll.maxValue > 0) {
+            totalHorizontalScroll.scrollTo(totalHorizontalScroll.maxValue)
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black.copy(alpha = 0.56f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        val isCompactOverlay = maxWidth < 210.dp || maxHeight < 300.dp
+        val outerHPad = if (isCompactOverlay) 10.dp else 18.dp
+        val outerVPad = if (isCompactOverlay) 14.dp else 24.dp
+        val entryFontSize = if (isCompactOverlay) 13.sp else 15.sp
+        val totalFontSize = if (isCompactOverlay) 15.sp else 17.sp
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = outerHPad, vertical = outerVPad)
+                .widthIn(max = 310.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            VintageTapeSerratedEdge(
+                isTop = true,
+                paperColor = PaperTapeBackground,
+                borderColor = PaperTapeBorderColor,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+            )
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                color = PaperTapeBackground,
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.dp, PaperTapeBorderColor)
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = if (isCompactOverlay) 8.dp else 12.dp,
+                                end = 4.dp,
+                                top = 4.dp,
+                                bottom = 4.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = strings.paperTapeTitle,
+                            color = PaperTapeInkMuted,
+                            fontSize = if (isCompactOverlay) 10.sp else 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = strings.close,
+                                tint = PaperTapeInkMuted,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .height(1.dp)
+                    ) {
+                        drawLine(
+                            color = PaperTapeBorderColor,
+                            start = Offset(0f, 0.5f),
+                            end = Offset(size.width, 0.5f),
+                            strokeWidth = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(tapeScroll)
+                            .padding(
+                                horizontal = if (isCompactOverlay) 8.dp else 12.dp,
+                                vertical = 8.dp
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (tapeEntries.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = strings.paperTapeEmpty,
+                                    color = PaperTapeInkMuted,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        } else {
+                            tapeEntries.forEach { entry ->
+                                val inkColor = if (entry.isNegative) {
+                                    PaperTapeInkRed
+                                } else {
+                                    PaperTapeInkDark
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = entry.valueText,
+                                        color = inkColor,
+                                        style = TextStyle(
+                                            fontSize = entryFontSize,
+                                            fontWeight = FontWeight.Medium,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontFeatureSettings = "tnum",
+                                            letterSpacing = 0.5.sp,
+                                            textAlign = TextAlign.End
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = entry.operatorSymbol.ifEmpty { " " },
+                                        color = inkColor,
+                                        style = TextStyle(
+                                            fontSize = entryFontSize,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace,
+                                            textAlign = TextAlign.Center
+                                        ),
+                                        modifier = Modifier.width(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Dupla linha impressa característica antes do total da bobina
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                    ) {
+                        val stroke = 1.dp.toPx()
+                        drawLine(
+                            color = PaperTapeInkDark.copy(alpha = 0.45f),
+                            start = Offset(0f, stroke * 0.5f),
+                            end = Offset(size.width, stroke * 0.5f),
+                            strokeWidth = stroke
+                        )
+                        drawLine(
+                            color = PaperTapeInkDark.copy(alpha = 0.45f),
+                            start = Offset(0f, size.height - stroke * 0.5f),
+                            end = Offset(size.width, size.height - stroke * 0.5f),
+                            strokeWidth = stroke
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(PaperTapeTotalBarBackground)
+                            .padding(
+                                horizontal = if (isCompactOverlay) 8.dp else 12.dp,
+                                vertical = if (isCompactOverlay) 6.dp else 8.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = strings.paperTapeTotalLabel,
+                            color = PaperTapeInkDark,
+                            style = TextStyle(
+                                fontSize = if (isCompactOverlay) 11.sp else 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 1.sp
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(totalHorizontalScroll),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tapeTotalText,
+                                color = if (isTotalNegative) PaperTapeInkRed else PaperTapeInkDark,
+                                style = TextStyle(
+                                    fontSize = totalFontSize,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum",
+                                    letterSpacing = 0.5.sp,
+                                    textAlign = TextAlign.End
+                                ),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "=",
+                                color = if (isTotalNegative) PaperTapeInkRed else PaperTapeInkDark,
+                                style = TextStyle(
+                                    fontSize = totalFontSize,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            VintageTapeSerratedEdge(
+                isTop = false,
+                paperColor = PaperTapeTotalBarBackground,
+                borderColor = PaperTapeBorderColor,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun VintageTapeSerratedEdge(
+    isTop: Boolean,
+    paperColor: Color,
+    borderColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val toothWidth = 8.dp.toPx().coerceAtLeast(6f)
+        val teethCount = (size.width / toothWidth).toInt().coerceAtLeast(4)
+        val step = size.width / teethCount.toFloat()
+        val fillPath = Path()
+        val edgePath = Path()
+
+        if (isTop) {
+            fillPath.moveTo(0f, size.height)
+            edgePath.moveTo(0f, size.height)
+            for (i in 0 until teethCount) {
+                val startX = i * step
+                val midX = startX + step * 0.5f
+                val endX = (i + 1) * step
+                fillPath.lineTo(midX, 0f)
+                fillPath.lineTo(endX, size.height)
+                edgePath.lineTo(midX, 0f)
+                edgePath.lineTo(endX, size.height)
+            }
+            fillPath.close()
+        } else {
+            fillPath.moveTo(0f, 0f)
+            edgePath.moveTo(0f, 0f)
+            for (i in 0 until teethCount) {
+                val startX = i * step
+                val midX = startX + step * 0.5f
+                val endX = (i + 1) * step
+                fillPath.lineTo(midX, size.height)
+                fillPath.lineTo(endX, 0f)
+                edgePath.lineTo(midX, size.height)
+                edgePath.lineTo(endX, 0f)
+            }
+            fillPath.close()
+        }
+
+        drawPath(path = fillPath, color = paperColor)
+        drawPath(
+            path = edgePath,
+            color = borderColor,
+            style = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Miter)
+        )
     }
 }
 
