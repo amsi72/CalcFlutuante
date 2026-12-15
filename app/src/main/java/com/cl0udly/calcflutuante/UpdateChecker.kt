@@ -70,17 +70,17 @@ object UpdateChecker {
     )
 
     private val knownHistoryTranslations: Map<String, LocalizedText> = mapOf(
-        "Botão de fechar (X) e histórico de versões expansível via GitHub na tela Sobre." to LocalizedText(
-            en = "Close button (X) and collapsible GitHub-backed version history on the About screen.",
-            es = "Botón de cerrar (X) e historial de versiones desplegable desde GitHub en Acerca de."
+        "Botão expandir/restaurar na barra principal e botão fechar (X) na tela Sobre." to LocalizedText(
+            en = "Expand/restore button on the main bar and close button (X) on the About screen.",
+            es = "Botón expandir/restaurar en la barra principal y botón cerrar (X) en Acerca de."
         ),
-        "Expansão máxima com restauração de tamanho/posição e suporte a Português, Inglês e Espanhol com ícones no menu." to LocalizedText(
-            en = "Maximize/restore toggle for window size and position, plus Portuguese, English, and Spanish support with menu icons.",
-            es = "Expansión máxima con restauración de tamaño/posición y soporte para Portugués, Inglés y Español con iconos en el menú."
+        "Alterar idioma (Português, Inglês e Espanhol) com ícones no menu e histórico expansível via GitHub." to LocalizedText(
+            en = "Language switcher (Portuguese, English, and Spanish) with menu icons and collapsible GitHub history.",
+            es = "Cambio de idioma (Portugués, Inglés y Español) con iconos en el menú e historial desplegable desde GitHub."
         ),
-        "Toque único no controle de transparência compacto para restaurar opacidade e contraste com borda/sombra nas teclas e no display." to LocalizedText(
-            en = "Single-tap opacity restore on compact widths and contrasting border/shadow on keypad and display digits.",
-            es = "Toque único en el control de transparencia compacto para restaurar opacidad y contraste con borde/sombra en teclas y visor."
+        "Contraste automático com contorno/sombra apenas em transparência e toque único no slider compacto para restaurar opacidade." to LocalizedText(
+            en = "Auto-contrast with outline/shadow only in transparency mode and single-tap compact slider restore.",
+            es = "Contraste automático con contorno/sombra solo con transparencia y toque único en el control compacto para restaurar opacidad."
         ),
         "Remoção do botão \"Concluir e voltar ao teclado\" e do controle de opacidade de dentro da tela Cores." to LocalizedText(
             en = "Removed the \"Done and back to keypad\" button and opacity slider from inside the Colors screen.",
@@ -289,40 +289,40 @@ object UpdateChecker {
             VersionHistoryEntry(
                 "v1.0.5",
                 listOf(
-                    "Botão de fechar (X) e histórico de versões expansível via GitHub na tela Sobre.",
-                    "Expansão máxima com restauração de tamanho/posição e suporte a Português, Inglês e Espanhol com ícones no menu.",
-                    "Toque único no controle de transparência compacto para restaurar opacidade e contraste com borda/sombra nas teclas e no display."
+                    "Botão expandir/restaurar na barra principal e botão fechar (X) na tela Sobre.",
+                    "Alterar idioma (Português, Inglês e Espanhol) com ícones no menu e histórico expansível via GitHub.",
+                    "Contraste automático com contorno/sombra apenas em transparência e toque único no slider compacto para restaurar opacidade."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.4",
                 listOf(
-                    "Display dinâmico ampliado, novo ícone na tela Sobre e tema AMOLED com cores personalizáveis por grupo.",
-                    "Controle de transparência discreto na barra superior, verificação automática diária e Política de Privacidade."
+                    "Display dinâmico ampliado (20sp–42sp), tema AMOLED e cores por grupo em tempo real.",
+                    "Seletor discreto de transparência na barra principal, verificação automática diária e política de privacidade."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.3",
                 listOf(
-                    "Ícone Saturno Órbita, alça de redimensionamento isolada e cores distintas por grupo de teclas."
+                    "Novo ícone adaptativo Saturno Órbita, alça de redimensionamento isolada e cores por categoria de tecla."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.2",
                 listOf(
-                    "Atualização interna direta no app e menu superior simplificado."
+                    "Atualização interna com barra de progresso e menu superior simplificado."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.1",
                 listOf(
-                    "Acesso ao GitHub, envio de sugestões/erros e histórico de versões na tela Sobre."
+                    "Acesso ao GitHub, contato por e-mail e histórico na tela Sobre."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0",
                 listOf(
-                    "Lançamento inicial com calculadora flutuante redimensionável, histórico contínuo e temas."
+                    "Lançamento inicial com janela flutuante redimensionável, histórico contínuo e temas."
                 )
             )
         )
@@ -331,40 +331,40 @@ object UpdateChecker {
             VersionHistoryEntry(
                 "v1.0.5",
                 listOf(
-                    "Close button (X) and collapsible GitHub-backed version history on the About screen.",
-                    "Maximize/restore toggle for window size and position, plus Portuguese, English, and Spanish support with menu icons.",
-                    "Single-tap opacity restore on compact widths and contrasting border/shadow on keypad and display digits."
+                    "Expand/restore button on the main bar and close button (X) on the About screen.",
+                    "Language switcher (Portuguese, English, and Spanish) with menu icons and collapsible GitHub history.",
+                    "Auto-contrast with outline/shadow only in transparency mode and single-tap compact slider restore."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.4",
                 listOf(
-                    "Dynamic enlarged display, updated About icon, and AMOLED theme with per-group color customization.",
-                    "Compact top-bar transparency slider, daily automatic update check, and Privacy Policy."
+                    "Auto-sizing display (20sp–42sp), AMOLED theme, and real-time per-group colors.",
+                    "Compact top-bar transparency slider, optional daily update check, and Privacy Policy."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.3",
                 listOf(
-                    "Saturn Orbit icon, isolated resize handle, and distinct colors per key group."
+                    "Saturn Orbit adaptive icon, isolated resize handle, and distinct key category colors."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.2",
                 listOf(
-                    "Direct in-app updates and simplified top menu."
+                    "In-app update installer with progress tracking and simplified top menu."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.1",
                 listOf(
-                    "GitHub link, feedback email, and version history on the About screen."
+                    "GitHub link, email feedback, and version history on the About screen."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0",
                 listOf(
-                    "Initial release with resizable floating calculator, continuous history, and themes."
+                    "Initial release with resizable floating window, continuous history, and themes."
                 )
             )
         )
@@ -373,40 +373,40 @@ object UpdateChecker {
             VersionHistoryEntry(
                 "v1.0.5",
                 listOf(
-                    "Botón de cerrar (X) e historial de versiones desplegable desde GitHub en Acerca de.",
-                    "Expansión máxima con restauración de tamaño/posición y soporte para Portugués, Inglés y Español con iconos en el menú.",
-                    "Toque único en el control de transparencia compacto para restaurar opacidad y contraste con borde/sombra en teclas y visor."
+                    "Botón expandir/restaurar en la barra principal y botón cerrar (X) en Acerca de.",
+                    "Cambio de idioma (Portugués, Inglés y Español) con iconos en el menú e historial desplegable desde GitHub.",
+                    "Contraste automático con contorno/sombra solo con transparencia y toque único en el control compacto para restaurar opacidad."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.4",
                 listOf(
-                    "Visor dinámico ampliado, nuevo icono en Acerca de y tema AMOLED con colores personalizables por grupo.",
-                    "Control discreto de transparencia en la barra superior, verificación automática diaria y Política de Privacidad."
+                    "Pantalla dinámica ampliada (20sp–42sp), tema AMOLED y colores por grupo en tiempo real.",
+                    "Control discreto de transparencia en la barra principal, verificación diaria opcional y política de privacidad."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.3",
                 listOf(
-                    "Icono Órbita de Saturno, asa de redimensionamiento aislada y colores diferenciados por grupo de teclas."
+                    "Icono adaptativo Órbita de Saturno, asa de redimensionamiento aislada y colores por categoría."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.2",
                 listOf(
-                    "Actualización interna directa en la app y menú superior simplificado."
+                    "Actualización interna con progreso y menú superior simplificado."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0.1",
                 listOf(
-                    "Acceso a GitHub, envío de sugerencias/errores e historial de versiones en Acerca de."
+                    "Acceso a GitHub, contacto por correo e historial en Acerca de."
                 )
             ),
             VersionHistoryEntry(
                 "v1.0",
                 listOf(
-                    "Lanzamiento inicial con calculadora flotante redimensionable, historial continuo y temas."
+                    "Lanzamiento inicial con ventana flotante redimensionable, historial continuo y temas."
                 )
             )
         )
