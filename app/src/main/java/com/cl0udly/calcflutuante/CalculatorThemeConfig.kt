@@ -64,8 +64,8 @@ object CalculatorThemeRepository {
             )
         ),
         CalculatorThemePreset(
-            id = "escuro_classico",
-            name = "Escuro Clássico",
+            id = "grafite",
+            name = "Grafite",
             config = CalculatorThemeConfig(
                 background = Color(0xFF1A1D24),
                 header = Color(0xFF14171D),
@@ -73,17 +73,35 @@ object CalculatorThemeRepository {
                 displayText = Color(0xFFF4F6FA),
                 keyNumber = Color(0xFF282D38),
                 keyNumberText = Color(0xFFF4F6FA),
-                keyFunction = Color(0xFF3E3548),
-                keyFunctionText = Color(0xFFCE93D8),
-                keyOperator = Color(0xFF343B4A),
-                keyOperatorText = Color(0xFF64B5F6),
-                keyAccent = Color(0xFF1E88E5),
+                keyFunction = Color(0xFF343B4A),
+                keyFunctionText = Color(0xFFE2E8F0),
+                keyOperator = Color(0xFF2962FF),
+                keyOperatorText = Color(0xFFFFFFFF),
+                keyAccent = Color(0xFF1976D2),
                 keyAccentText = Color(0xFFFFFFFF)
             )
         ),
         CalculatorThemePreset(
-            id = "claro_minimal",
-            name = "Claro Minimal",
+            id = "amoled",
+            name = "AMOLED",
+            config = CalculatorThemeConfig(
+                background = Color(0xFF000000),
+                header = Color(0xFF0A0A0A),
+                display = Color(0xFF000000),
+                displayText = Color(0xFFFFFFFF),
+                keyNumber = Color(0xFF16181D),
+                keyNumberText = Color(0xFFFFFFFF),
+                keyFunction = Color(0xFF22262E),
+                keyFunctionText = Color(0xFFE2E8F0),
+                keyOperator = Color(0xFF00C896),
+                keyOperatorText = Color(0xFF041C15),
+                keyAccent = Color(0xFF00BFA5),
+                keyAccentText = Color(0xFF041C15)
+            )
+        ),
+        CalculatorThemePreset(
+            id = "claro",
+            name = "Claro",
             config = CalculatorThemeConfig(
                 background = Color(0xFFF5F6F8),
                 header = Color(0xFFEBEEF2),
@@ -91,10 +109,10 @@ object CalculatorThemeRepository {
                 displayText = Color(0xFF181C22),
                 keyNumber = Color(0xFFE6E9EF),
                 keyNumberText = Color(0xFF181C22),
-                keyFunction = Color(0xFFE8DCE6),
-                keyFunctionText = Color(0xFF6A1B9A),
-                keyOperator = Color(0xFFD6DFEC),
-                keyOperatorText = Color(0xFF1565C0),
+                keyFunction = Color(0xFFD8DEE9),
+                keyFunctionText = Color(0xFF1E293B),
+                keyOperator = Color(0xFF2962FF),
+                keyOperatorText = Color(0xFFFFFFFF),
                 keyAccent = Color(0xFF1976D2),
                 keyAccentText = Color(0xFFFFFFFF)
             )
@@ -109,14 +127,98 @@ object CalculatorThemeRepository {
                 displayText = Color(0xFFE6F4F1),
                 keyNumber = Color(0xFF1A352F),
                 keyNumberText = Color(0xFFE6F4F1),
-                keyFunction = Color(0xFF2E4035),
-                keyFunctionText = Color(0xFFA5D6A7),
-                keyOperator = Color(0xFF244A41),
-                keyOperatorText = Color(0xFF69F0AE),
-                keyAccent = Color(0xFF00BFA5),
-                keyAccentText = Color(0xFF071915)
+                keyFunction = Color(0xFF244A41),
+                keyFunctionText = Color(0xFFA7F3D0),
+                keyOperator = Color(0xFF00C896),
+                keyOperatorText = Color(0xFF071915),
+                keyAccent = Color(0xFF00A87E),
+                keyAccentText = Color(0xFFFFFFFF)
+            )
+        ),
+        CalculatorThemePreset(
+            id = "ambar",
+            name = "Âmbar",
+            config = CalculatorThemeConfig(
+                background = Color(0xFF221A14),
+                header = Color(0xFF1A140F),
+                display = Color(0xFF16110D),
+                displayText = Color(0xFFFFF8EE),
+                keyNumber = Color(0xFF33271F),
+                keyNumberText = Color(0xFFFFF8EE),
+                keyFunction = Color(0xFF4A372B),
+                keyFunctionText = Color(0xFFFFE0B2),
+                keyOperator = Color(0xFFFF9800),
+                keyOperatorText = Color(0xFF1B1209),
+                keyAccent = Color(0xFFEF6C00),
+                keyAccentText = Color(0xFFFFFFFF)
             )
         )
+    )
+
+    val backgroundSwatches: List<Color> = listOf(
+        Color(0xFF000000),
+        Color(0xFF1A1D24),
+        Color(0xFF1E293B),
+        Color(0xFF10221E),
+        Color(0xFF23192D),
+        Color(0xFF221A14),
+        Color(0xFFF1F5F9),
+        Color(0xFFFFFFFF)
+    )
+
+    val displaySwatches: List<Color> = listOf(
+        Color(0xFF000000),
+        Color(0xFF12141A),
+        Color(0xFF1E293B),
+        Color(0xFF0A1714),
+        Color(0xFF0F2937),
+        Color(0xFFFFFFFF),
+        Color(0xFFFFFBEB),
+        Color(0xFFECFDF5)
+    )
+
+    val keyNumberSwatches: List<Color> = listOf(
+        Color(0xFF16181D),
+        Color(0xFF282D38),
+        Color(0xFF334155),
+        Color(0xFF1E3A5F),
+        Color(0xFF1A352F),
+        Color(0xFF312E59),
+        Color(0xFFFFFFFF),
+        Color(0xFFE2E8F0)
+    )
+
+    val keyFunctionSwatches: List<Color> = listOf(
+        Color(0xFF222836),
+        Color(0xFF475569),
+        Color(0xFFCBD5E1),
+        Color(0xFF335C7D),
+        Color(0xFF1E5649),
+        Color(0xFF5B234A),
+        Color(0xFF5C4332),
+        Color(0xFFE9D5FF)
+    )
+
+    val keyOperatorSwatches: List<Color> = listOf(
+        Color(0xFF2962FF),
+        Color(0xFF0097A7),
+        Color(0xFF00C896),
+        Color(0xFFFFA000),
+        Color(0xFFFF5722),
+        Color(0xFFFF1744),
+        Color(0xFF7C4DFF),
+        Color(0xFF64DD17)
+    )
+
+    val keyAccentSwatches: List<Color> = listOf(
+        Color(0xFF1976D2),
+        Color(0xFF00897B),
+        Color(0xFF00C896),
+        Color(0xFFEF6C00),
+        Color(0xFFE53935),
+        Color(0xFFE91E63),
+        Color(0xFF7C4DFF),
+        Color(0xFF1E293B)
     )
 
     fun loadTransparency(context: Context): Float {
